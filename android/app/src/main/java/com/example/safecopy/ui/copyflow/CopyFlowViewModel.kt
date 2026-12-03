@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.example.safecopy.domain.documents.DocumentRepository
 import com.example.safecopy.domain.model.DocumentType
+import com.example.safecopy.domain.watermark.WatermarkDetails
 import com.example.safecopy.ui.navigation.CopyFlowRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -19,6 +20,9 @@ import javax.inject.Inject
 
 /** Оригинал документа, расшифрованный в память для создания копии. */
 class CopySource(val documentId: Long, val type: DocumentType, val pages: List<Bitmap>)
+
+/** Копия с впечатанным водяным знаком и её назначение — вход для экспорта и записи в журнал. */
+class WatermarkedCopy(val details: WatermarkDetails, val pages: List<Bitmap>)
 
 /**
  * Общее состояние конвейера «Маскирование → Водяной знак → Экспорт» для сохранённого документа.
@@ -43,6 +47,16 @@ class CopyFlowViewModel @Inject constructor(
     private val _maskedPages = MutableStateFlow<List<Bitmap>>(emptyList())
     val maskedPages: StateFlow<List<Bitmap>> = _maskedPages.asStateFlow()
 
+    /**
+     * Назначение копии из формы водяного знака: переживает возврат к маскированию.
+     * TODO(этап 6): сбрасывать после отправки, чтобы следующая копия получила новый код.
+     */
+    var watermarkDetails: WatermarkDetails? = null
+        private set
+
+    private val _watermarkedCopy = MutableStateFlow<WatermarkedCopy?>(null)
+    val watermarkedCopy: StateFlow<WatermarkedCopy?> = _watermarkedCopy.asStateFlow()
+
     init {
         viewModelScope.launch {
             try {
@@ -61,6 +75,14 @@ class CopyFlowViewModel @Inject constructor(
 
     fun setMaskedPages(pages: List<Bitmap>) {
         _maskedPages.value = pages
+    }
+
+    fun updateWatermarkDetails(details: WatermarkDetails) {
+        watermarkDetails = details
+    }
+
+    fun setWatermarkedCopy(copy: WatermarkedCopy) {
+        _watermarkedCopy.value = copy
     }
 
     private companion object {

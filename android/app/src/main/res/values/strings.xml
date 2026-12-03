@@ -91,7 +91,6 @@
     <string name="flow_scan_title">Съёмка документа</string>
     <string name="flow_mask_title">Маскирование</string>
     <string name="flow_watermark_title">Водяной знак</string>
-    <string name="flow_watermark_description">Получатель, цель, дата и уникальный код копии по диагонали на всей площади документа.</string>
     <string name="flow_export_title">Экспорт копии</string>
     <string name="flow_export_description">PDF или JPEG без метаданных, отправка через системное меню «Поделиться» и запись в журнал.</string>
     <string name="flow_pages_received">Получено страниц: %1$d</string>
@@ -124,6 +123,17 @@
     <string name="mask_undo">Отменить</string>
     <string name="mask_draw_hint">Проведите пальцем по области, которую нужно закрасить</string>
     <string name="mask_check_hint">Поля ищутся по шаблону бланка и могут быть закрашены неточно. Проверьте копию и при необходимости закрасьте лишнее вручную.</string>
+
+    <!-- Водяной знак -->
+    <string name="watermark_recipient">Кому передаётся</string>
+    <string name="watermark_pick_contact">Выбрать из контактов</string>
+    <string name="watermark_contact_failed">Не удалось получить имя контакта, введите вручную</string>
+    <string name="watermark_purpose">Цель передачи</string>
+    <string name="watermark_date">Дата</string>
+    <string name="watermark_code">Код копии</string>
+    <string name="watermark_opacity">Прозрачность</string>
+    <string name="watermark_opacity_value">%1$d %%</string>
+    <string name="watermark_incomplete">Укажите получателя и цель, чтобы продолжить</string>
 
     <!-- Съёмка -->
     <string name="scan_page_number">Страница %1$d</string>

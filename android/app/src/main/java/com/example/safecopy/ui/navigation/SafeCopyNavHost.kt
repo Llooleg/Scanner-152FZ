@@ -36,13 +36,13 @@ import com.example.safecopy.R
 import com.example.safecopy.ui.copyflow.ExportScreen
 import com.example.safecopy.ui.mask.MaskRouteScreen
 import com.example.safecopy.ui.copyflow.CopyFlowViewModel
-import com.example.safecopy.ui.copyflow.WatermarkScreen
 import com.example.safecopy.ui.documents.DocumentsRouteScreen
 import com.example.safecopy.ui.journal.JournalScreen
 import com.example.safecopy.ui.launch.LaunchRouteScreen
 import com.example.safecopy.ui.lock.LockRouteScreen
 import com.example.safecopy.ui.scan.ScanRouteScreen
 import com.example.safecopy.ui.settings.SettingsRouteScreen
+import com.example.safecopy.ui.watermark.WatermarkRouteScreen
 import kotlin.reflect.KClass
 
 private enum class TopLevelTab(
@@ -160,15 +160,23 @@ fun SafeCopyNavHost(
                     )
                 }
                 composable<WatermarkRoute> { entry ->
-                    val masked by navController.copyFlowViewModel(entry).maskedPages.collectAsStateWithLifecycle()
-                    WatermarkScreen(
+                    val flow = navController.copyFlowViewModel(entry)
+                    val masked by flow.maskedPages.collectAsStateWithLifecycle()
+                    WatermarkRouteScreen(
                         pages = masked,
+                        savedDetails = flow.watermarkDetails,
+                        onDetailsChange = flow::updateWatermarkDetails,
                         onBack = { navController.popBackStack() },
-                        onNext = { navController.navigate(ExportRoute) },
+                        onWatermarked = { copy ->
+                            flow.setWatermarkedCopy(copy)
+                            navController.navigate(ExportRoute)
+                        },
                     )
                 }
-                composable<ExportRoute> {
+                composable<ExportRoute> { entry ->
+                    val copy by navController.copyFlowViewModel(entry).watermarkedCopy.collectAsStateWithLifecycle()
                     ExportScreen(
+                        copy = copy,
                         onBack = { navController.popBackStack() },
                         // Весь конвейер убирается из стека: «Назад» не должен возвращать к готовой копии.
                         onDone = { navController.popBackStack<CopyFlowRoute>(inclusive = true) },

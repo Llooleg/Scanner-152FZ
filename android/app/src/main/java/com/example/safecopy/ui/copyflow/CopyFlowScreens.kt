@@ -1,6 +1,5 @@
 package com.example.safecopy.ui.copyflow
 
-import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -36,21 +35,22 @@ import com.example.safecopy.R
 import com.example.safecopy.ui.theme.SafecopyTheme
 
 /*
- * Заглушки шагов конвейера «Водяной знак → Экспорт» (маскирование — ui/mask/MaskScreen.kt).
- * Каждая будет заменена полноценным экраном со своей ViewModel. Общее состояние конвейера
+ * Заглушка последнего шага конвейера — экспорта (маскирование — ui/mask, водяной знак — ui/watermark).
+ * Будет заменена полноценным экраном со своей ViewModel. Общее состояние конвейера
  * хранится в CopyFlowViewModel, привязанной к вложенному графу навигации.
  */
 
 @Composable
-fun WatermarkScreen(pages: List<Bitmap>, onBack: () -> Unit, onNext: () -> Unit) = FlowStepPlaceholder(
-    titleRes = R.string.flow_watermark_title,
-    descriptionRes = R.string.flow_watermark_description,
-    stage = 5,
-    actionRes = R.string.action_next,
+fun ExportScreen(copy: WatermarkedCopy?, onBack: () -> Unit, onDone: () -> Unit) = FlowStepPlaceholder(
+    titleRes = R.string.flow_export_title,
+    descriptionRes = R.string.flow_export_description,
+    stage = 6,
+    actionRes = R.string.action_done,
     onBack = onBack,
-    onAction = onNext,
+    onAction = onDone,
 ) {
-    // Временно: показываем страницы после маскирования, чтобы было видно, что конвейер передаёт данные.
+    val pages = copy?.pages.orEmpty()
+    // Временно: показываем страницы с водяным знаком, чтобы было видно, что конвейер передаёт данные.
     Text(
         text = stringResource(R.string.flow_pages_received, pages.size),
         style = MaterialTheme.typography.titleSmall,
@@ -73,16 +73,6 @@ fun WatermarkScreen(pages: List<Bitmap>, onBack: () -> Unit, onNext: () -> Unit)
     }
     Spacer(Modifier.height(24.dp))
 }
-
-@Composable
-fun ExportScreen(onBack: () -> Unit, onDone: () -> Unit) = FlowStepPlaceholder(
-    titleRes = R.string.flow_export_title,
-    descriptionRes = R.string.flow_export_description,
-    stage = 6,
-    actionRes = R.string.action_done,
-    onBack = onBack,
-    onAction = onDone,
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,5 +133,5 @@ private fun FlowStepPlaceholder(
 @Preview(showBackground = true)
 @Composable
 private fun FlowStepPlaceholderPreview() {
-    SafecopyTheme { WatermarkScreen(pages = emptyList(), onBack = {}, onNext = {}) }
+    SafecopyTheme { ExportScreen(copy = null, onBack = {}, onDone = {}) }
 }
