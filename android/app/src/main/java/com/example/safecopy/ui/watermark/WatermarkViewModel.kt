@@ -65,6 +65,11 @@ class WatermarkViewModel @Inject constructor(
         refreshPreview()
     }
 
+    /** Копию с этим кодом уже отправили: новая получает другой код, чтобы код указывал на одного получателя. */
+    fun onCodeIssued(code: String) {
+        if (_uiState.value.details?.code == code) updateDetails { it.copy(code = codeGenerator.next()) }
+    }
+
     fun onRecipientChange(value: String) {
         _uiState.update { it.copy(contactFailed = false) }
         updateDetails { it.copy(recipient = value.take(WatermarkDetails.MAX_FIELD_LENGTH)) }

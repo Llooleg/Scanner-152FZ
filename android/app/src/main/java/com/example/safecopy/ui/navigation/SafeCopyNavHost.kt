@@ -33,10 +33,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.example.safecopy.R
-import com.example.safecopy.ui.copyflow.ExportScreen
 import com.example.safecopy.ui.mask.MaskRouteScreen
 import com.example.safecopy.ui.copyflow.CopyFlowViewModel
 import com.example.safecopy.ui.documents.DocumentsRouteScreen
+import com.example.safecopy.ui.export.ExportRouteScreen
 import com.example.safecopy.ui.journal.JournalScreen
 import com.example.safecopy.ui.launch.LaunchRouteScreen
 import com.example.safecopy.ui.lock.LockRouteScreen
@@ -165,6 +165,7 @@ fun SafeCopyNavHost(
                     WatermarkRouteScreen(
                         pages = masked,
                         savedDetails = flow.watermarkDetails,
+                        issuedCode = flow.issuedCode,
                         onDetailsChange = flow::updateWatermarkDetails,
                         onBack = { navController.popBackStack() },
                         onWatermarked = { copy ->
@@ -174,9 +175,13 @@ fun SafeCopyNavHost(
                     )
                 }
                 composable<ExportRoute> { entry ->
-                    val copy by navController.copyFlowViewModel(entry).watermarkedCopy.collectAsStateWithLifecycle()
-                    ExportScreen(
+                    val flow = navController.copyFlowViewModel(entry)
+                    val source by flow.source.collectAsStateWithLifecycle()
+                    val copy by flow.watermarkedCopy.collectAsStateWithLifecycle()
+                    ExportRouteScreen(
+                        documentType = source?.type,
                         copy = copy,
+                        onIssued = flow::onCopyIssued,
                         onBack = { navController.popBackStack() },
                         // Весь конвейер убирается из стека: «Назад» не должен возвращать к готовой копии.
                         onDone = { navController.popBackStack<CopyFlowRoute>(inclusive = true) },

@@ -7,7 +7,6 @@
     <string name="action_back">Назад</string>
     <string name="action_next">Далее</string>
     <string name="action_done">Готово</string>
-    <string name="not_implemented_stage">Будет реализовано на этапе %1$d</string>
 
     <!-- Вход -->
     <string name="lock_create_title">Придумайте PIN-код</string>
@@ -92,8 +91,6 @@
     <string name="flow_mask_title">Маскирование</string>
     <string name="flow_watermark_title">Водяной знак</string>
     <string name="flow_export_title">Экспорт копии</string>
-    <string name="flow_export_description">PDF или JPEG без метаданных, отправка через системное меню «Поделиться» и запись в журнал.</string>
-    <string name="flow_pages_received">Получено страниц: %1$d</string>
 
     <!-- Маскирование -->
     <string name="mask_recognizing">Распознавание документа…</string>
@@ -134,6 +131,23 @@
     <string name="watermark_opacity">Прозрачность</string>
     <string name="watermark_opacity_value">%1$d %%</string>
     <string name="watermark_incomplete">Укажите получателя и цель, чтобы продолжить</string>
+
+    <!-- Экспорт -->
+    <string name="export_copy_title">%1$s · %2$s</string>
+    <string name="export_recipient">Для %1$s</string>
+    <string name="export_section_format">Формат</string>
+    <string name="export_section_protection">Защита</string>
+    <string name="export_metadata_removed">Метаданные удалены</string>
+    <string name="export_metadata_summary">EXIF, геолокация, модель телефона</string>
+    <string name="export_reduce">Понизить разрешение</string>
+    <string name="export_reduce_summary">Достаточно для чтения, мешает правке</string>
+    <string name="export_share">Отправить</string>
+    <string name="export_save">Сохранить в «Загрузки»</string>
+    <string name="export_temporary_hint">Временный файл удалится, когда вы закроете этот экран. Дождитесь окончания отправки. Копия в «Загрузках» останется, пока вы её не удалите.</string>
+    <string name="export_saved">Копия сохранена в «Загрузки»</string>
+    <string name="export_save_failed">Не удалось сохранить копию</string>
+    <string name="export_share_failed">Не удалось подготовить копию к отправке</string>
+    <string name="export_storage_denied">Без доступа к памяти телефона сохранить копию нельзя. Её можно отправить</string>
 
     <!-- Съёмка -->
     <string name="scan_page_number">Страница %1$d</string>

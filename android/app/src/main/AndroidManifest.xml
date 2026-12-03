@@ -13,6 +13,11 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
+    <!-- Сохранение копии в «Загрузки» на Android 8–9. С Android 10 разрешение не нужно. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
     <!-- allowBackup=false и правила извлечения данных: документы не попадают
          ни в облачный бэкап Google, ни в перенос на другое устройство. -->
     <application
@@ -37,6 +42,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Передача готовой копии через «Поделиться». -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

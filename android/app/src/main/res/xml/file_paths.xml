@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Наружу доступен только каталог готовых копий: cacheDir/outgoing (CopyFileStore). -->
+<paths>
+    <cache-path
+        name="copies"
+        path="outgoing/" />
+</paths>

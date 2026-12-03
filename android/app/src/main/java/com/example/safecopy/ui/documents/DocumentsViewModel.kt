@@ -3,15 +3,18 @@ package com.example.safecopy.ui.documents
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.safecopy.data.export.CopyFileStore
 import com.example.safecopy.domain.documents.DocumentRepository
 import com.example.safecopy.domain.model.Document
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class DocumentsUiState(
@@ -23,6 +26,7 @@ data class DocumentsUiState(
 @HiltViewModel
 class DocumentsViewModel @Inject constructor(
     private val documentRepository: DocumentRepository,
+    private val copyFileStore: CopyFileStore,
 ) : ViewModel() {
 
     val uiState: StateFlow<DocumentsUiState> = documentRepository.observeDocuments()
@@ -38,6 +42,8 @@ class DocumentsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { documentRepository.removeOrphanedFiles() }
                 .onFailure { Log.w(TAG, "Не удалось убрать лишние файлы страниц", it) }
+            // Временные копии, оставшиеся после гибели процесса на экране экспорта.
+            withContext(Dispatchers.IO) { copyFileStore.clearTemporary() }
         }
     }
 

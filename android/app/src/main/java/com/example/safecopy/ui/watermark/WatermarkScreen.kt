@@ -64,13 +64,17 @@ import kotlin.math.roundToInt
 fun WatermarkRouteScreen(
     pages: List<Bitmap>,
     savedDetails: WatermarkDetails?,
+    issuedCode: String?,
     onDetailsChange: (WatermarkDetails) -> Unit,
     onBack: () -> Unit,
     onWatermarked: (WatermarkedCopy) -> Unit,
     viewModel: WatermarkViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(pages) { viewModel.start(pages, savedDetails) }
+    LaunchedEffect(pages, issuedCode) {
+        viewModel.start(pages, savedDetails)
+        issuedCode?.let(viewModel::onCodeIssued)
+    }
     val currentOnDetailsChange by rememberUpdatedState(onDetailsChange)
     LaunchedEffect(state.details) { state.details?.let { currentOnDetailsChange(it) } }
     val currentOnWatermarked by rememberUpdatedState(onWatermarked)

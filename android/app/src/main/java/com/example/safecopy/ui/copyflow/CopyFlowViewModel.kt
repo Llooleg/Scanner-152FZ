@@ -47,11 +47,12 @@ class CopyFlowViewModel @Inject constructor(
     private val _maskedPages = MutableStateFlow<List<Bitmap>>(emptyList())
     val maskedPages: StateFlow<List<Bitmap>> = _maskedPages.asStateFlow()
 
-    /**
-     * Назначение копии из формы водяного знака: переживает возврат к маскированию.
-     * TODO(этап 6): сбрасывать после отправки, чтобы следующая копия получила новый код.
-     */
+    /** Назначение копии из формы водяного знака: переживает возврат к маскированию. */
     var watermarkDetails: WatermarkDetails? = null
+        private set
+
+    /** Код, под которым копию уже отправили или сохранили. Следующей копии форма водяного знака выдаст новый. */
+    var issuedCode: String? = null
         private set
 
     private val _watermarkedCopy = MutableStateFlow<WatermarkedCopy?>(null)
@@ -83,6 +84,10 @@ class CopyFlowViewModel @Inject constructor(
 
     fun setWatermarkedCopy(copy: WatermarkedCopy) {
         _watermarkedCopy.value = copy
+    }
+
+    fun onCopyIssued() {
+        issuedCode = _watermarkedCopy.value?.details?.code
     }
 
     private companion object {
