@@ -142,3 +142,45 @@ class FieldLocatorTest {
         assertNull(located.fields.getValue(FieldKind.NUMBER).numbers.single().lastDigits)
     }
 }
+
+class FieldLocatorAlignedTest {
+
+    private val photo = SpreadPhoto()
+
+    @Test
+    fun `fields follow the passport on a background`() {
+        val surname = photo.word("ИВАНОВ", 0.60f, 0.585f, line = 1)
+        val birthplace = photo.word("МОСКВА", 0.60f, 0.79f, line = 2)
+        // Мусор с фоном и защитной сетки: огромное слово с низкой уверенностью поверх места рождения.
+        val noise = word("ЖЖЖЖ", 0.05f, 0.40f, 0.95f, 0.95f, line = 3, confidence = 15f)
+        val page = page(photo.aspect, photo.anchors(), listOf(surname, birthplace, noise))
+
+        val located = FieldLocator.locate(com.example.safecopy.domain.model.DocumentType.PASSPORT_RF, listOf(page)).single()
+        assertEquals(FieldPlacement.ALIGNED, located.placement)
+        assertEquals(PageRole.PASSPORT_SPREAD, located.role)
+
+        val areas = located.fields.getValue(FieldKind.BIRTHPLACE).areas
+        assertTrue("Место рождения не закрыто", areas.any { birthplace.box.fractionInside(it) >= 0.999f })
+        assertTrue("Маска задела фамилию", areas.none { it.intersects(surname.box) })
+        val expected = photo.rect(PassportLayout.LOWER_FIELDS.first { it.kind == FieldKind.BIRTHPLACE }.area)
+        assertTrue("Маска раздута мусором", areas.single().area <= expected.area * 1.05f)
+    }
+
+    @Test
+    fun `without labels the page is marked as template placement`() {
+        val located = FieldLocator.locate(
+            com.example.safecopy.domain.model.DocumentType.PASSPORT_RF,
+            listOf(page(1.41f, line("Паспорт выдан ОТДЕЛОМ", 0.05f, 0.06f, 0.02f, 0.02f, 0))),
+        ).single()
+        assertEquals(FieldPlacement.TEMPLATE, located.placement)
+    }
+
+    @Test
+    fun `unread second page is marked blind`() {
+        val located = FieldLocator.locate(
+            com.example.safecopy.domain.model.DocumentType.PASSPORT_RF,
+            listOf(PageText.empty(1f), PageText.empty(0.7f)),
+        )[1]
+        assertEquals(FieldPlacement.BLIND, located.placement)
+    }
+}

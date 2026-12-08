@@ -19,7 +19,23 @@ data class LocatedField(
     val numbers: List<NumberOccurrence> = emptyList(),
 )
 
-data class LocatedPage(val role: PageRole, val fields: Map<FieldKind, LocatedField>) {
+/** Как шаблон полей лёг на страницу. */
+enum class FieldPlacement {
+    /** По подписям бланка: учтены фон вокруг документа, масштаб и наклон. */
+    ALIGNED,
+
+    /** В долях страницы: верно, только если страница обрезана точно по краю документа. */
+    TEMPLATE,
+
+    /** Текст не прочитан, страница считается пропиской и закрашена почти целиком. */
+    BLIND,
+}
+
+data class LocatedPage(
+    val role: PageRole,
+    val fields: Map<FieldKind, LocatedField>,
+    val placement: FieldPlacement = FieldPlacement.TEMPLATE,
+) {
     fun mapNumbers(transform: (NumberOccurrence) -> NumberOccurrence): LocatedPage {
         val number = fields[FieldKind.NUMBER] ?: return this
         return copy(fields = fields + (FieldKind.NUMBER to number.copy(numbers = number.numbers.map(transform))))
@@ -45,6 +61,10 @@ object FieldLocator {
     private const val MATCH_MARGIN_X = 0.006f
     private const val MATCH_MARGIN_Y_FACTOR = 0.3f
 
+    /** Насколько слова могут вывести маску за шаблон: хвост длинного значения, но не полстраницы. */
+    private const val MAX_GROWTH_X = 0.08f
+    private const val MAX_GROWTH_Y = 0.03f
+
     fun locate(type: DocumentType, pages: List<PageText>): List<LocatedPage> =
         pages.mapIndexed { index, page -> locatePage(type, page, index) }
 
@@ -55,9 +75,23 @@ object FieldLocator {
         DocumentType.OTHER -> null
     }
 
-    private fun locatePage(type: DocumentType, page: PageText, index: Int): LocatedPage {
-        val role = PageRoleDetector.detect(type, page, index)
-        val templates = DocumentTemplates.fieldsFor(role).groupBy { it.kind }
+    private fun locatePage(type: DocumentType, rawPage: PageText, index: Int): LocatedPage {
+        val page = OcrNoiseFilter.clean(rawPage)
+        var role = PageRoleDetector.detect(type, page, index)
+        var placement = if (role == PageRole.PASSPORT_REGISTRATION && page.words.isEmpty()) {
+            FieldPlacement.BLIND
+        } else {
+            FieldPlacement.TEMPLATE
+        }
+        var fieldTemplates = DocumentTemplates.fieldsFor(role)
+        if (type == DocumentType.PASSPORT_RF && role != PageRole.PASSPORT_REGISTRATION) {
+            PassportAligner.align(page)?.let { spread ->
+                role = spread.role()
+                placement = FieldPlacement.ALIGNED
+                fieldTemplates = PassportLayout.FIELDS.mapNotNull { field -> spread.map(field.area)?.let { field.copy(area = it) } }
+            }
+        }
+        val templates = fieldTemplates.groupBy { it.kind }
         val lines = TextLines.of(page)
         val isPassport = type == DocumentType.PASSPORT_RF
         val numberMatches = numberPattern(type)?.let { lines.find(it) }.orEmpty()
@@ -79,7 +113,7 @@ object FieldLocator {
             }
             if (field.areas.isNotEmpty() || field.numbers.isNotEmpty()) fields[kind] = field
         }
-        return LocatedPage(role, fields)
+        return LocatedPage(role, fields, placement)
     }
 
     private fun locateNumber(
@@ -126,10 +160,11 @@ object FieldLocator {
         return LocatedField(areas = emptyList(), numbers = occurrences)
     }
 
-    /** Область шаблона плюс слова, лежащие в ней больше чем наполовину. */
+    /** Область шаблона плюс слова, лежащие в ней больше чем наполовину, но не дальше [MAX_GROWTH_X]/[MAX_GROWTH_Y]. */
     private fun extendWithWords(area: NormRect, page: PageText): NormRect {
         val words = page.words.filter { it.box.fractionInside(area) >= WORD_INSIDE_FRACTION }
-        return NormRect.unionOf(listOf(area) + words.map { it.box })!!
+        val grown = NormRect.unionOf(listOf(area) + words.map { it.box })!!
+        return grown.intersection(area.expanded(MAX_GROWTH_X, MAX_GROWTH_Y)) ?: area
     }
 
     /** Строки OCR как последовательности символов с рамками — для регулярных выражений по номерам. */

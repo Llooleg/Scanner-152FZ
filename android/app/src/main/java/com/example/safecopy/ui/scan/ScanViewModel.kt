@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-enum class ScanMessage { CameraUnavailable, CaptureFailed, ImportFailed, ScannerUnavailable, SaveFailed }
+enum class ScanMessage { CameraUnavailable, CaptureFailed, NoDocument, ImportFailed, ScannerUnavailable, SaveFailed }
 
 data class ScanUiState(
     val quad: Quad? = null,
@@ -125,9 +125,10 @@ class ScanViewModel @Inject constructor(
         }
     }
 
+    /** Снимать вручную можно только при найденной рамке: иначе в документ попадёт фон, и поля лягут мимо. */
     fun onShutterClick() {
         val state = _uiState.value
-        if (state.isProcessing || state.isSaving || !state.canCaptureMore) return
+        if (state.isProcessing || state.quad == null || state.isSaving || !state.canCaptureMore) return
         _uiState.update { it.copy(isProcessing = true) }
         captureRequests.trySend(Unit)
     }
@@ -135,7 +136,9 @@ class ScanViewModel @Inject constructor(
     /** Снимок с камеры: ищем документ на полном кадре и выравниваем перспективу. */
     fun onPhotoCaptured(photo: Bitmap) {
         val fallbackQuad = _uiState.value.quad
-        processPage { straighten(photo, fallbackQuad) }
+        processPage {
+            straighten(photo, fallbackQuad) ?: throw DocumentNotFoundException()
+        }
     }
 
     fun onCaptureFailed(error: Throwable) {
@@ -143,11 +146,11 @@ class ScanViewModel @Inject constructor(
         finishProcessing(message = ScanMessage.CaptureFailed)
     }
 
-    /** Импорт из галереи: если рамка не найдена, берём изображение целиком. */
+    /** Импорт из галереи: если рамка не найдена, берём изображение целиком: это может быть уже обрезанный скан. Поля тогда ищутся по подписям бланка. */
     fun onImageImported(uri: Uri) {
         _uiState.update { it.copy(isProcessing = true) }
         processPage(onError = ScanMessage.ImportFailed) {
-            straighten(bitmapLoader.load(uri), fallbackQuad = null)
+            bitmapLoader.load(uri).let { straighten(it, fallbackQuad = null) ?: it }
         }
     }
 
@@ -266,6 +269,8 @@ class ScanViewModel @Inject constructor(
                 val page = withContext(Dispatchers.Default) { block() }
                 _uiState.update { it.copy(pages = it.pages + page, waitingForNextPage = true) }
                 finishProcessing()
+            } catch (e: DocumentNotFoundException) {
+                finishProcessing(message = ScanMessage.NoDocument)
             } catch (e: Exception) {
                 Log.w(TAG, "Не удалось обработать страницу", e)
                 finishProcessing(message = onError)
@@ -273,8 +278,9 @@ class ScanViewModel @Inject constructor(
         }
     }
 
-    private fun straighten(photo: Bitmap, fallbackQuad: Quad?): Bitmap {
-        val quad = detector.detect(photo) ?: fallbackQuad ?: return photo
+    /** Выпрямленная страница или null, если границы документа не нашлись ни на снимке, ни в превью. */
+    private fun straighten(photo: Bitmap, fallbackQuad: Quad?): Bitmap? {
+        val quad = detector.detect(photo) ?: fallbackQuad ?: return null
         return corrector.correct(photo, quad).also { photo.recycle() }
     }
 
@@ -287,3 +293,5 @@ class ScanViewModel @Inject constructor(
         const val TAG = "ScanViewModel"
     }
 }
+
+private class DocumentNotFoundException : Exception("Границы документа не найдены")

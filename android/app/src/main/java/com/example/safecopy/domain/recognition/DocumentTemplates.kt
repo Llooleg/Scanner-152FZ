@@ -49,24 +49,17 @@ data class FieldTemplate(
 /**
  * Шаблоны разметки в долях «прямой» страницы.
  *
- * Координаты приблизительные: они сняты с образцов бланков, а не с измерений конкретных документов,
- * поэтому области заданы с запасом, а OCR их только расширяет. Итог пользователь видит перед отправкой
+ * Паспорт замерен по бланку (PassportLayout); на снимке его шаблон по возможности привязывается
+ * к подписям бланка (PassportAligner), а эти координаты в долях страницы — запасной вариант.
+ * Координаты остальных документов приблизительные: они не сверены с бланками, поэтому заданы с запасом,
+ * а OCR их только расширяет. Итог пользователь видит перед отправкой
  * и может закрасить пропущенное вручную.
  */
 object DocumentTemplates {
 
-    // Разворот паспорта стр. 2–3 (125 × 176 мм): верхняя половина — стр. 2, нижняя — стр. 3.
-    private val SPREAD_UPPER = listOf(
-        FieldTemplate(FieldKind.DIVISION_CODE, NormRect(0.42f, 0.22f, 0.90f, 0.34f)),
-        FieldTemplate(FieldKind.NUMBER, NormRect(0.86f, 0.01f, 1.00f, 0.49f), NumberLayout.VERTICAL_STRIP),
-    )
-    private val SPREAD_LOWER = listOf(
-        FieldTemplate(FieldKind.PHOTO, NormRect(0.02f, 0.54f, 0.35f, 0.87f)),
-        FieldTemplate(FieldKind.BIRTHPLACE, NormRect(0.33f, 0.73f, 0.88f, 0.89f)),
-        FieldTemplate(FieldKind.NUMBER, NormRect(0.86f, 0.51f, 1.00f, 0.99f), NumberLayout.VERTICAL_STRIP),
-        FieldTemplate(FieldKind.NUMBER, NormRect(0.00f, 0.88f, 1.00f, 1.00f), NumberLayout.MACHINE_READABLE),
-        FieldTemplate(FieldKind.DIVISION_CODE, NormRect(0.00f, 0.88f, 1.00f, 1.00f), NumberLayout.MACHINE_READABLE),
-    )
+    // Разворот паспорта стр. 2–3: верхняя половина — стр. 2, нижняя — стр. 3. Замерено по бланку, см. PassportLayout.
+    private val SPREAD_UPPER = PassportLayout.UPPER_FIELDS
+    private val SPREAD_LOWER = PassportLayout.LOWER_FIELDS
 
     /** Отдельная страница — половина разворота, растянутая по высоте. */
     private fun halfOfSpread(fields: List<FieldTemplate>, fromTop: Float) = fields.map { field ->

@@ -38,6 +38,9 @@ class NormalizedText private constructor(
 
         fun of(text: String) = NormalizedText(splitNormalized(text), splitRaw(text))
 
+        /** Одно слово в том же виде, что и [tokens]: верхний регистр, Ё → Е, латиница → кириллица, без знаков. */
+        fun normalizeWord(word: String): String = splitNormalized(word).joinToString("")
+
         private fun splitRaw(text: String): List<String> =
             text.uppercase().replace('Ё', 'Е').split(SEPARATORS).filter { it.isNotEmpty() }
 

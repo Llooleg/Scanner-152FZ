@@ -101,6 +101,8 @@
     <string name="mask_type_manual">Тип документа: %1$s</string>
     <string name="mask_type_mismatch">Тип документа: %1$s (по тексту похож на «%2$s»)</string>
     <string name="mask_recognition_failed">Текст распознать не удалось — поля закрашены по шаблону</string>
+    <string name="mask_template_only">Подписи бланка не найдены, поэтому поля закрашены по шаблону и могут лечь неточно. Проверьте копию, а лучше переснимите документ без фона</string>
+    <string name="mask_page_blind">Текст на стр. %1$d не прочитан, и она считается страницей прописки: закрашена почти целиком</string>
     <string name="mask_field_residence">Место жительства</string>
     <string name="mask_field_series_number">Серия и номер</string>
     <string name="mask_field_number">Номер</string>
@@ -151,7 +153,7 @@
 
     <!-- Съёмка -->
     <string name="scan_page_number">Страница %1$d</string>
-    <string name="scan_hint_searching">Наведите камеру на документ</string>
+    <string name="scan_hint_searching">Наведите камеру на документ: снимать можно, когда рамка станет зелёной</string>
     <string name="scan_hint_stabilizing">Документ найден, держите телефон неподвижно</string>
     <string name="scan_hint_tilted">Выровняйте телефон: наклон %1$d°</string>
     <string name="scan_hint_countdown">Границы найдены · съёмка через %1$d с</string>
@@ -173,6 +175,7 @@
     <string name="scan_permission_settings">Открыть настройки</string>
     <string name="scan_error_camera">Камера недоступна</string>
     <string name="scan_error_capture">Не удалось сделать снимок</string>
+    <string name="scan_error_no_document">Границы документа не найдены. Положите его на однотонный фон и переснимите</string>
     <string name="scan_error_import">Не удалось загрузить изображение</string>
     <string name="scan_error_save">Не удалось сохранить документ в хранилище</string>
     <string name="scan_hint_saving">Шифрование и сохранение…</string>

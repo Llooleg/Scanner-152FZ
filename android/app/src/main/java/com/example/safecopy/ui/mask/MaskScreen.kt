@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.safecopy.R
 import com.example.safecopy.domain.model.DocumentType
 import com.example.safecopy.domain.recognition.FieldKind
+import com.example.safecopy.domain.recognition.FieldPlacement
 import com.example.safecopy.domain.recognition.NormRect
 import com.example.safecopy.domain.recognition.NumberMode
 import com.example.safecopy.domain.recognition.PageMask
@@ -201,6 +202,14 @@ private fun MaskContent(
         Spacer(Modifier.height(12.dp))
         TypeLine(state)
         Spacer(Modifier.height(4.dp))
+        if (state.documentType == DocumentType.PASSPORT_RF && state.located.any { it.placement == FieldPlacement.TEMPLATE }) {
+            Note(stringResource(R.string.mask_template_only), isWarning = true)
+        }
+        state.located.forEachIndexed { index, located ->
+            if (located.placement == FieldPlacement.BLIND) {
+                Note(stringResource(R.string.mask_page_blind, index + 1), isWarning = true)
+            }
+        }
 
         if (state.availableKinds.isEmpty()) {
             Note(stringResource(R.string.mask_no_fields))

@@ -10,11 +10,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.safecopy.domain.model.DocumentType
 import com.example.safecopy.domain.recognition.FieldKind
 import com.example.safecopy.domain.recognition.FieldLocator
+import com.example.safecopy.domain.recognition.FieldPlacement
 import com.example.safecopy.domain.recognition.MaskComposer
 import com.example.safecopy.domain.recognition.MaskSettings
 import com.example.safecopy.domain.recognition.NormRect
 import com.example.safecopy.domain.recognition.NumberLayout
 import com.example.safecopy.domain.recognition.NumberMode
+import com.example.safecopy.domain.recognition.PassportLayout
 import com.example.safecopy.domain.recognition.PageRole
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -57,7 +59,7 @@ class RecognitionInstrumentedTest {
 
     @Test
     fun lastFourDigitsAreFoundOnVerticalStrip() = runBlocking {
-        val strip = NormRect(0.86f, 0.01f, 1.00f, 0.49f)
+        val strip = PassportLayout.UPPER_FIELDS.single { it.numberLayout == NumberLayout.VERTICAL_STRIP }.area
         val digits = stripReader.findLastDigits(specimen.bitmap, strip)
         assertNotNull("Последние цифры не найдены", digits)
         val hole = digits!!
@@ -72,6 +74,7 @@ class RecognitionInstrumentedTest {
         val recognition = recognizer.recognize(listOf(specimen.bitmap))
         var located = FieldLocator.locate(DocumentType.PASSPORT_RF, recognition.pages).single()
         assertEquals(PageRole.PASSPORT_SPREAD, located.role)
+        assertEquals("Разворот не привязан по подписям", FieldPlacement.ALIGNED, located.placement)
         val found = located.fields.getValue(FieldKind.NUMBER).numbers
             .filter { it.layout == NumberLayout.VERTICAL_STRIP }
             .associate { it.area to stripReader.findLastDigits(specimen.bitmap, it.area) }
@@ -90,6 +93,7 @@ class RecognitionInstrumentedTest {
         assertTrue("Машиночитаемая зона видна", isBlack(out, specimen.mrz))
         assertTrue("Последние 4 цифры закрашены, хотя должны остаться", !isBlack(out, specimen.lastDigits))
         assertTrue("Фото закрашено, хотя по настройкам видно", !isBlack(out, specimen.photo))
+        assertTrue("Фамилия закрашена, хотя её скрывать не просили", !isAnyBlack(out, specimen.surname))
     }
 
     @Test
@@ -99,6 +103,16 @@ class RecognitionInstrumentedTest {
         assertEquals(Color.BLACK, out.getPixel(60, 30))
         assertEquals(Color.WHITE, out.getPixel(150, 80))
         assertEquals("Оригинал не должен меняться", Color.WHITE, page.getPixel(60, 30))
+    }
+
+    /** Хоть один пиксель области чёрный. */
+    private fun isAnyBlack(bitmap: Bitmap, area: NormRect): Boolean {
+        for (y in (area.top * bitmap.height).toInt() until (area.bottom * bitmap.height).toInt()) {
+            for (x in (area.left * bitmap.width).toInt() until (area.right * bitmap.width).toInt()) {
+                if (bitmap.getPixel(x, y) == Color.BLACK) return true
+            }
+        }
+        return false
     }
 
     /** Все пиксели в центральной части области чёрные. */
@@ -115,11 +129,15 @@ class RecognitionInstrumentedTest {
         return true
     }
 
-    /** Синтетический разворот стр. 2–3 и координаты нарисованных полей в долях страницы. */
+    /**
+     * Синтетический разворот стр. 2–3 (вымышленные данные). Подписи бланка стоят там же, где на настоящем
+     * бланке (PassportLayout), значения — на своих строках. Координаты нарисованного — в долях страницы.
+     */
     private class Specimen(
         val bitmap: Bitmap,
         val divisionCode: NormRect,
         val birthplace: NormRect,
+        val surname: NormRect,
         val photo: NormRect,
         val series: NormRect,
         val lastDigits: NormRect,
@@ -134,41 +152,54 @@ class RecognitionInstrumentedTest {
             fun draw(): Specimen {
                 val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
                 val canvas = Canvas(bitmap)
-                val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 34f }
-                fun line(s: String, x: Float, y: Float): NormRect {
-                    canvas.drawText(s, x, y, text)
-                    return NormRect(x / W, (y - text.textSize) / H, (x + text.measureText(s)) / W, (y + 8) / H)
-                }
-                fun valueAfter(label: String, value: String, x: Float, y: Float): NormRect {
-                    line("$label $value", x, y)
-                    val start = x + text.measureText("$label ")
-                    return NormRect(start / W, (y - text.textSize) / H, (start + text.measureText(value)) / W, (y + 8) / H)
+                val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(110, 60, 60); textSize = 24f }
+                val value = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 34f }
+
+                /** Текст с левым краем [x] и серединой строки [cy] (доли страницы); возвращает его рамку. */
+                fun text(s: String, x: Float, cy: Float, paint: Paint): NormRect {
+                    val baseline = cy * H + paint.textSize * 0.35f
+                    canvas.drawText(s, x * W, baseline, paint)
+                    return NormRect(x, (baseline - paint.textSize) / H, x + paint.measureText(s) / W, (baseline + 8) / H)
                 }
 
-                line("РОССИЙСКАЯ ФЕДЕРАЦИЯ", 330f, 70f)
-                line("Паспорт выдан ОТДЕЛОМ УФМС РОССИИ", 60f, 170f)
-                line("ПО ГОР. МОСКВЕ В РАЙОНЕ ТЕСТОВОМ", 60f, 220f)
-                line("Дата выдачи 01.02.2015", 60f, 470f)
-                val code = valueAfter("Код подразделения", "770-001", 560f, 470f)
+                /** Подпись бланка, центр которой — в точке подписи из PassportLayout. */
+                fun labelAt(word: String) {
+                    val anchor = PassportLayout.ANCHORS.first { it.word == word.uppercase() }
+                    text(word, anchor.x - label.measureText(word) / W / 2, anchor.y, label)
+                }
 
-                val photoPx = android.graphics.RectF(50f, 960f, 410f, 1480f)
+                text("РОССИЙСКАЯ ФЕДЕРАЦИЯ", 0.30f, 0.068f, value)
+                labelAt("Паспорт"); labelAt("выдан")
+                text("ОТДЕЛОМ УФМС РОССИИ", 0.22f, 0.122f, value)
+                text("ПО ГОР. МОСКВЕ В РАЙОНЕ ТЕСТОВОМ", 0.08f, 0.160f, value)
+                text("Дата", 0.080f, 0.237f, label); labelAt("выдачи")
+                text("01.02.2015", 0.20f, 0.230f, value)
+                text("Код", 0.396f, 0.239f, label); labelAt("подразделения")
+                val code = text("770-001", 0.62f, 0.230f, value)
+                labelAt("Личный"); text("код", 0.727f, 0.325f, label)
+                labelAt("Личная"); labelAt("подпись")
+
+                val photoPx = android.graphics.RectF(0.04f * W, 0.60f * H, 0.33f * W, 0.855f * H)
                 canvas.drawRect(photoPx, Paint().apply { color = Color.rgb(150, 150, 150) })
-                line("Фамилия ИВАНОВ", 470f, 1000f)
-                line("Имя ИВАН", 470f, 1070f)
-                line("Отчество ИВАНОВИЧ", 470f, 1140f)
-                line("Дата рождения 01.01.1990", 470f, 1210f)
-                val birth = valueAfter("Место рождения", "ГОР. МОСКВА", 470f, 1360f)
+                labelAt("Фамилия")
+                val surname = text("ИВАНОВ", 0.55f, 0.590f, value)
+                labelAt("Имя"); text("ИВАН", 0.55f, 0.650f, value)
+                labelAt("Отчество"); text("ИВАНОВИЧ", 0.55f, 0.690f, value)
+                labelAt("Пол"); text("МУЖ.", 0.40f, 0.728f, value)
+                text("Дата", 0.494f, 0.722f, label); text("рождения", 0.494f, 0.735f, label)
+                text("01.01.1990", 0.60f, 0.730f, value)
+                labelAt("Место"); text("рождения", 0.342f, 0.768f, label)
+                val birth = text("ГОР. МОСКВА", 0.45f, 0.770f, value)
 
                 val mono = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 30f; typeface = Typeface.MONOSPACE }
                 val mrzText = "PNRUSIVANOV<<IVAN<IVANOVICH<<<<<<<<<<<<<<<"
-                canvas.drawText(mrzText, 40f, 1680f, mono)
-                val mrz = NormRect(40f / W, (1680f - 30f) / H, (40f + mono.measureText(mrzText)) / W, 1690f / H)
+                val mrz = text(mrzText, 0.03f, 0.93f, mono)
 
-                // Серия и номер красным вертикально вдоль правого края, читается снизу вверх.
+                // Серия и номер красным вертикально вдоль правого края стр. 2, читается снизу вверх.
                 val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(200, 30, 30); textSize = 44f }
                 val number = "45 06 123456"
-                val baseX = 1180f
-                val startY = 780f
+                val baseX = 1200f
+                val startY = 700f
                 canvas.save()
                 canvas.rotate(-90f, baseX, startY)
                 canvas.drawText(number, baseX, startY, red)
@@ -184,6 +215,7 @@ class RecognitionInstrumentedTest {
                     bitmap = bitmap,
                     divisionCode = code,
                     birthplace = birth,
+                    surname = surname,
                     photo = NormRect(photoPx.left / W, photoPx.top / H, photoPx.right / W, photoPx.bottom / H),
                     series = series,
                     lastDigits = last,

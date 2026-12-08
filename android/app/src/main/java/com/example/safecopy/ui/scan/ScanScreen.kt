@@ -244,6 +244,7 @@ fun ScanScreen(
             when (it) {
                 ScanMessage.CameraUnavailable -> R.string.scan_error_camera
                 ScanMessage.CaptureFailed -> R.string.scan_error_capture
+                ScanMessage.NoDocument -> R.string.scan_error_no_document
                 ScanMessage.ImportFailed -> R.string.scan_error_import
                 ScanMessage.ScannerUnavailable -> R.string.scan_error_scanner
                 ScanMessage.SaveFailed -> R.string.scan_error_save
@@ -315,7 +316,8 @@ fun ScanScreen(
                     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                     Box(modifier = Modifier.aspectRatio(if (isLandscape) 4f / 3f else 3f / 4f)) {
                         preview()
-                        QuadOverlay(quad = state.quad, highlighted = state.autoCaptureState is AutoCaptureState.Countdown)
+                        // Рамка найдена — она зелёная, и можно снимать.
+                        QuadOverlay(quad = state.quad)
                         if (state.isTiltSensorAvailable) {
                             state.tilt?.let {
                                 TiltBadge(it, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
@@ -349,7 +351,7 @@ fun ScanScreen(
                     Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.scan_gallery), tint = Color.White)
                 }
                 ShutterButton(
-                    enabled = hasPermission && state.canCaptureMore && !state.isProcessing,
+                    enabled = hasPermission && state.canCaptureMore && !state.isProcessing && state.quad != null,
                     onClick = onShutter,
                 )
                 TextButton(onClick = onAutoToggle) {
@@ -392,7 +394,7 @@ private fun statusText(state: ScanUiState): String = when {
 }
 
 @Composable
-private fun QuadOverlay(quad: Quad?, highlighted: Boolean) {
+private fun QuadOverlay(quad: Quad?) {
     Canvas(modifier = Modifier.fillMaxSize()) {
         if (quad == null) return@Canvas
         val path = Path().apply {
@@ -402,7 +404,7 @@ private fun QuadOverlay(quad: Quad?, highlighted: Boolean) {
             }
             close()
         }
-        val color = if (highlighted) Accent else Color.White
+        val color = Accent
         drawPath(path, color.copy(alpha = 0.15f))
         drawPath(path, color, style = Stroke(width = 3.dp.toPx()))
     }
