@@ -14,6 +14,7 @@
 .cxx
 local.properties
 .kotlin
+.env
 # Личные настройки IDE: выбранное устройство, менеджер эмуляторов, путь к JDK
 /.idea/deploymentTargetSelector.xml
 /.idea/deviceManager.xml

@@ -8,7 +8,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.safecopy.data.crypto.VaultKeys
 import com.example.safecopy.data.db.SafeCopyDatabase
 import com.example.safecopy.data.db.VaultDatabase
+import com.example.safecopy.data.journal.RoomShareLogRepository
 import com.example.safecopy.domain.auth.MasterKey
+import com.example.safecopy.domain.journal.ShareChannel
+import com.example.safecopy.domain.journal.ShareLogDraft
 import com.example.safecopy.domain.auth.SessionManager
 import com.example.safecopy.domain.model.DocumentType
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +87,24 @@ class RoomDocumentRepositoryInstrumentedTest {
         val start = pageFile.readBytes().copyOfRange(0, 16)
         val jpegMagic = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
         assertFalse((0..13).any { start.copyOfRange(it, it + 3).contentEquals(jpegMagic) })
+    }
+
+    @Test
+    fun journalRecordsRepeatedSharesButCountsUniqueCopies() = runBlocking {
+        unlock()
+        val documentId = repository.save(DocumentType.PASSPORT_RF, listOf(page(100, 100)))
+        val journal = RoomShareLogRepository(vault, Dispatchers.IO)
+        val draft = ShareLogDraft(documentId, "Получатель", "Цель", ShareChannel.SHARED, "SC-7F3A")
+
+        journal.record(draft)
+        journal.record(draft.copy(channel = ShareChannel.SAVED_DOWNLOADS))
+
+        val entries = journal.observeEntries().first()
+        assertEquals(2, entries.size)
+        assertEquals("SC-7F3A", entries.single { it.channel == ShareChannel.SHARED }.code)
+        assertEquals(1, repository.observeDocuments().first().single().copiesCount)
+        assertTrue(journal.codeExists("SC-7F3A"))
+        assertFalse(journal.codeExists("SC-FFFF"))
     }
 
     @Test

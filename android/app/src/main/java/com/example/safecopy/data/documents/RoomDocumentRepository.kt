@@ -90,8 +90,7 @@ class RoomDocumentRepository(
         type = parseType(type),
         pageCount = pageCount,
         updatedAt = Instant.ofEpochMilli(updatedAt).atZone(ZoneId.systemDefault()).toLocalDate(),
-        // TODO(этап 7): считать по журналу отправок.
-        copiesCount = 0,
+        copiesCount = copiesCount,
     )
 
     private fun parseType(name: String) = DocumentType.entries.firstOrNull { it.name == name } ?: DocumentType.OTHER

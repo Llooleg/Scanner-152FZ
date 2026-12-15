@@ -44,6 +44,7 @@ class VaultDatabase @Inject constructor(
         }
         return Room.databaseBuilder(context, SafeCopyDatabase::class.java, SafeCopyDatabase.NAME)
             .openHelperFactory(SupportOpenHelperFactory(passphrase))
+            .addMigrations(SafeCopyDatabase.MIGRATION_1_2)
             .build()
     }
 }

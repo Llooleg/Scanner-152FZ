@@ -37,7 +37,7 @@ import com.example.safecopy.ui.mask.MaskRouteScreen
 import com.example.safecopy.ui.copyflow.CopyFlowViewModel
 import com.example.safecopy.ui.documents.DocumentsRouteScreen
 import com.example.safecopy.ui.export.ExportRouteScreen
-import com.example.safecopy.ui.journal.JournalScreen
+import com.example.safecopy.ui.journal.JournalRouteScreen
 import com.example.safecopy.ui.launch.LaunchRouteScreen
 import com.example.safecopy.ui.lock.LockRouteScreen
 import com.example.safecopy.ui.scan.ScanRouteScreen
@@ -129,7 +129,7 @@ fun SafeCopyNavHost(
                     onDocumentClick = { id -> navController.navigate(CopyFlowRoute(id)) },
                 )
             }
-            composable<JournalRoute> { JournalScreen() }
+            composable<JournalRoute> { JournalRouteScreen() }
             composable<SettingsRoute> { SettingsRouteScreen() }
 
             composable<ScanRoute> {
@@ -179,6 +179,7 @@ fun SafeCopyNavHost(
                     val source by flow.source.collectAsStateWithLifecycle()
                     val copy by flow.watermarkedCopy.collectAsStateWithLifecycle()
                     ExportRouteScreen(
+                        documentId = flow.documentId,
                         documentType = source?.type,
                         copy = copy,
                         onIssued = flow::onCopyIssued,

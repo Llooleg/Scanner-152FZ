@@ -1,9 +1,12 @@
 package com.example.safecopy.ui.settings
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.safecopy.domain.auth.BiometricAvailability
 import com.example.safecopy.domain.auth.BiometricKeyRepository
 import com.example.safecopy.domain.auth.SessionManager
+import com.example.safecopy.domain.settings.SecuritySettings
+import com.example.safecopy.domain.settings.SecuritySettingsRepository
 import com.example.safecopy.ui.auth.BiometricPurpose
 import com.example.safecopy.ui.auth.BiometricRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.crypto.Cipher
 import javax.inject.Inject
 
@@ -18,7 +22,7 @@ enum class SettingsMessage { BiometricUnavailable, BiometricFailed }
 
 data class SettingsUiState(
     val biometricEnabled: Boolean = false,
-    val autoLockMinutes: Int = 1,
+    val autoLockMinutes: Int = SecuritySettings.DEFAULT_AUTO_LOCK_MINUTES,
     val blockScreenshots: Boolean = true,
     val hideInRecents: Boolean = true,
     val biometricRequest: BiometricRequest? = null,
@@ -30,10 +34,32 @@ class SettingsViewModel @Inject constructor(
     private val biometricKeys: BiometricKeyRepository,
     private val biometricAvailability: BiometricAvailability,
     private val sessionManager: SessionManager,
+    private val securitySettings: SecuritySettingsRepository,
 ) : ViewModel() {
-    // TODO(этап 8): хранить остальные настройки в DataStore и применять (FLAG_SECURE, setRecentsScreenshotEnabled, автоблокировка).
-    private val _uiState = MutableStateFlow(SettingsUiState(biometricEnabled = biometricKeys.isEnrolled()))
+    private val initialSecurity = securitySettings.settings.value
+    private val _uiState = MutableStateFlow(
+        SettingsUiState(
+            biometricEnabled = biometricKeys.isEnrolled(),
+            autoLockMinutes = initialSecurity.autoLockMinutes,
+            blockScreenshots = initialSecurity.blockScreenshots,
+            hideInRecents = initialSecurity.hideInRecents,
+        )
+    )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            securitySettings.settings.collect { settings ->
+                _uiState.update {
+                    it.copy(
+                        autoLockMinutes = settings.autoLockMinutes,
+                        blockScreenshots = settings.blockScreenshots,
+                        hideInRecents = settings.hideInRecents,
+                    )
+                }
+            }
+        }
+    }
 
     fun setBiometricEnabled(enabled: Boolean) {
         if (_uiState.value.biometricRequest != null) return
@@ -82,7 +108,9 @@ class SettingsViewModel @Inject constructor(
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
-    fun setBlockScreenshots(enabled: Boolean) = _uiState.update { it.copy(blockScreenshots = enabled) }
+    fun setAutoLockMinutes(minutes: Int) = securitySettings.setAutoLockMinutes(minutes)
 
-    fun setHideInRecents(enabled: Boolean) = _uiState.update { it.copy(hideInRecents = enabled) }
+    fun setBlockScreenshots(enabled: Boolean) = securitySettings.setBlockScreenshots(enabled)
+
+    fun setHideInRecents(enabled: Boolean) = securitySettings.setHideInRecents(enabled)
 }

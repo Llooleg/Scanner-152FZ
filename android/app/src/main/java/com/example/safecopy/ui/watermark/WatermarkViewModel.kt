@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.safecopy.data.contacts.ContactNameReader
+import com.example.safecopy.domain.journal.ShareLogRepository
 import com.example.safecopy.domain.watermark.CopyCodeGenerator
 import com.example.safecopy.domain.watermark.WatermarkDetails
 import com.example.safecopy.processing.recognition.downscaledCopy
@@ -32,17 +33,21 @@ data class WatermarkUiState(
     /** Уменьшенная текущая страница со знаком. */
     val preview: Bitmap? = null,
     val contactFailed: Boolean = false,
+    val codeFailed: Boolean = false,
+    val isGeneratingCode: Boolean = false,
     val isRendering: Boolean = false,
     /** Готовая копия — экран передаёт её дальше по конвейеру. */
     val rendered: WatermarkedCopy? = null,
 ) {
-    val canProceed: Boolean get() = details?.isComplete == true && pageCount > 0 && !isRendering
+    val canProceed: Boolean
+        get() = details?.isComplete == true && pageCount > 0 && !isRendering && !isGeneratingCode && !codeFailed
 }
 
 @HiltViewModel
 class WatermarkViewModel @Inject constructor(
     private val codeGenerator: CopyCodeGenerator,
     private val contactNameReader: ContactNameReader,
+    private val shareLogRepository: ShareLogRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WatermarkUiState())
@@ -51,6 +56,7 @@ class WatermarkViewModel @Inject constructor(
     private var pages: List<Bitmap> = emptyList()
     private var previewSources: List<Bitmap> = emptyList()
     private var previewJob: Job? = null
+    private var codeJob: Job? = null
 
     /**
      * Вызывается экраном с замаскированными страницами. Повторные вызовы игнорируются.
@@ -59,15 +65,42 @@ class WatermarkViewModel @Inject constructor(
     fun start(maskedPages: List<Bitmap>, saved: WatermarkDetails?) {
         if (pages.isNotEmpty() || maskedPages.isEmpty()) return
         pages = maskedPages
-        val today = LocalDate.now()
-        val details = saved?.copy(date = today) ?: WatermarkDetails(code = codeGenerator.next(), date = today)
-        _uiState.update { it.copy(details = details, pageCount = maskedPages.size) }
-        refreshPreview()
+        val savedDetails = saved?.copy(date = LocalDate.now())
+        _uiState.update { it.copy(details = savedDetails, pageCount = maskedPages.size) }
+        if (savedDetails == null) {
+            generateUniqueCode()
+        } else {
+            refreshPreview()
+        }
     }
 
     /** Копию с этим кодом уже отправили: новая получает другой код, чтобы код указывал на одного получателя. */
     fun onCodeIssued(code: String) {
-        if (_uiState.value.details?.code == code) updateDetails { it.copy(code = codeGenerator.next()) }
+        if (_uiState.value.details?.code == code) generateUniqueCode()
+    }
+
+    private fun generateUniqueCode() {
+        codeJob?.cancel()
+        _uiState.update { it.copy(isGeneratingCode = true, codeFailed = false) }
+        codeJob = viewModelScope.launch {
+            try {
+                val code = codeGenerator.nextUnique(shareLogRepository::codeExists)
+                val today = LocalDate.now()
+                _uiState.update { state ->
+                    val details = state.details ?: WatermarkDetails(code = code, date = today)
+                    state.copy(
+                        details = details.copy(code = code, date = today),
+                        isGeneratingCode = false,
+                    )
+                }
+                refreshPreview()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Не удалось создать уникальный код копии", e)
+                _uiState.update { it.copy(isGeneratingCode = false, codeFailed = true) }
+            }
+        }
     }
 
     fun onRecipientChange(value: String) {

@@ -149,6 +149,13 @@ fun WatermarkScreen(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (state.codeFailed) {
+                        Text(
+                            text = stringResource(R.string.watermark_code_failed),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     PagePreview(state, onPageSelected)
                     DetailsForm(
                         details = details,
@@ -168,7 +175,13 @@ fun WatermarkScreen(
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            if (state.details == null || state.isRendering) {
+            if (state.details == null && state.codeFailed) {
+                Text(
+                    text = stringResource(R.string.watermark_code_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                )
+            } else if ((state.details == null && !state.codeFailed) || state.isRendering) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
         }

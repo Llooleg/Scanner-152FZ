@@ -5,8 +5,10 @@ import com.example.safecopy.data.crypto.VaultKeys
 import com.example.safecopy.data.db.VaultDatabase
 import com.example.safecopy.data.documents.EncryptedPageStore
 import com.example.safecopy.data.documents.RoomDocumentRepository
+import com.example.safecopy.data.journal.RoomShareLogRepository
 import com.example.safecopy.domain.auth.SessionManager
 import com.example.safecopy.domain.documents.DocumentRepository
+import com.example.safecopy.domain.journal.ShareLogRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,4 +36,9 @@ object StorageModule {
         )
         return RoomDocumentRepository(vault, pageStore, Dispatchers.IO)
     }
+
+    @Provides
+    @Singleton
+    fun provideShareLogRepository(vault: VaultDatabase): ShareLogRepository =
+        RoomShareLogRepository(vault, Dispatchers.IO)
 }

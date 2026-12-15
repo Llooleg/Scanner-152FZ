@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "documents")
@@ -44,11 +46,46 @@ data class PageEntity(
     val height: Int,
 )
 
+@Entity(
+    tableName = "share_log",
+    foreignKeys = [
+        ForeignKey(
+            entity = DocumentEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["document_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("document_id"), Index("code")],
+)
+data class ShareLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "document_id") val documentId: Long,
+    val recipient: String,
+    val purpose: String,
+    @ColumnInfo(name = "sent_at") val sentAt: Long,
+    /** Имя [com.example.safecopy.domain.journal.ShareChannel]. */
+    val channel: String,
+    val code: String,
+)
+
 data class DocumentSummary(
     val id: Long,
     val type: String,
     val updatedAt: Long,
     val pageCount: Int,
+    val copiesCount: Int,
+)
+
+data class ShareLogSummary(
+    val id: Long,
+    val documentId: Long,
+    val documentType: String,
+    val recipient: String,
+    val purpose: String,
+    val sentAt: Long,
+    val channel: String,
+    val code: String,
 )
 
 @Dao
@@ -57,7 +94,8 @@ abstract class DocumentDao {
     @Query(
         """
         SELECT d.id, d.type, d.updated_at AS updatedAt,
-               (SELECT COUNT(*) FROM pages p WHERE p.document_id = d.id) AS pageCount
+               (SELECT COUNT(*) FROM pages p WHERE p.document_id = d.id) AS pageCount,
+               (SELECT COUNT(DISTINCT l.code) FROM share_log l WHERE l.document_id = d.id) AS copiesCount
         FROM documents d
         ORDER BY d.updated_at DESC, d.id DESC
         """
@@ -90,11 +128,58 @@ abstract class DocumentDao {
     }
 }
 
-@Database(entities = [DocumentEntity::class, PageEntity::class], version = 1, exportSchema = true)
+@Dao
+abstract class ShareLogDao {
+    @Query(
+        """
+        SELECT l.id, l.document_id AS documentId, d.type AS documentType,
+               l.recipient, l.purpose, l.sent_at AS sentAt, l.channel, l.code
+        FROM share_log l
+        JOIN documents d ON d.id = l.document_id
+        ORDER BY l.sent_at DESC, l.id DESC
+        """
+    )
+    abstract fun observeEntries(): Flow<List<ShareLogSummary>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM share_log WHERE code = :code)")
+    abstract suspend fun codeExists(code: String): Boolean
+
+    @Insert
+    abstract suspend fun insert(entry: ShareLogEntity)
+}
+
+@Database(
+    entities = [DocumentEntity::class, PageEntity::class, ShareLogEntity::class],
+    version = 2,
+    exportSchema = true,
+)
 abstract class SafeCopyDatabase : RoomDatabase() {
     abstract fun documentDao(): DocumentDao
+    abstract fun shareLogDao(): ShareLogDao
 
     companion object {
         const val NAME = "safecopy.db"
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `share_log` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `document_id` INTEGER NOT NULL,
+                        `recipient` TEXT NOT NULL,
+                        `purpose` TEXT NOT NULL,
+                        `sent_at` INTEGER NOT NULL,
+                        `channel` TEXT NOT NULL,
+                        `code` TEXT NOT NULL,
+                        FOREIGN KEY(`document_id`) REFERENCES `documents`(`id`)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_share_log_document_id` ON `share_log` (`document_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_share_log_code` ON `share_log` (`code`)")
+            }
+        }
     }
 }

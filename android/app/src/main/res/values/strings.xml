@@ -7,6 +7,7 @@
     <string name="action_back">Назад</string>
     <string name="action_next">Далее</string>
     <string name="action_done">Готово</string>
+    <string name="action_cancel">Отмена</string>
 
     <!-- Вход -->
     <string name="lock_create_title">Придумайте PIN-код</string>
@@ -64,6 +65,12 @@
     <!-- Журнал -->
     <string name="journal_title">Журнал отправок</string>
     <string name="journal_empty">Здесь появятся записи о том, кому, когда и зачем передавалась каждая копия.</string>
+    <string name="journal_search">Поиск по коду копии</string>
+    <string name="journal_search_empty">Копии с таким кодом не найдены</string>
+    <string name="journal_load_failed">Не удалось открыть журнал отправок</string>
+    <string name="journal_recipient">Получатель: %1$s</string>
+    <string name="journal_channel_shared">Поделиться</string>
+    <string name="journal_channel_saved">Сохранено в «Загрузки»</string>
 
     <!-- Настройки -->
     <string name="settings_title">Настройки</string>
@@ -72,10 +79,17 @@
     <string name="settings_biometric_summary">BiometricPrompt, класс Strong</string>
     <string name="settings_autolock">Автоблокировка</string>
     <string name="settings_autolock_summary">Через %1$d мин в фоне</string>
+    <string name="settings_autolock_dialog_title">Автоблокировка в фоне</string>
+    <plurals name="settings_autolock_minutes">
+        <item quantity="one">%d минута</item>
+        <item quantity="few">%d минуты</item>
+        <item quantity="many">%d минут</item>
+        <item quantity="other">%d минуты</item>
+    </plurals>
     <string name="settings_block_screenshots">Запрет скриншотов</string>
     <string name="settings_block_screenshots_summary">FLAG_SECURE на всех экранах</string>
     <string name="settings_hide_recents">Скрывать превью в «Недавних»</string>
-    <string name="settings_hide_recents_summary">Размытие окна приложения</string>
+    <string name="settings_hide_recents_summary">Скрытие содержимого окна в списке недавних приложений</string>
     <string name="settings_watermark_template">Шаблон водяного знака</string>
     <string name="settings_watermark_template_summary">«КОПИЯ · {получатель} · {цель}…»</string>
     <string name="settings_backup">Экспорт резервной копии</string>
@@ -133,6 +147,7 @@
     <string name="watermark_opacity">Прозрачность</string>
     <string name="watermark_opacity_value">%1$d %%</string>
     <string name="watermark_incomplete">Укажите получателя и цель, чтобы продолжить</string>
+    <string name="watermark_code_failed">Не удалось создать уникальный код. Вернитесь назад и попробуйте ещё раз</string>
 
     <!-- Экспорт -->
     <string name="export_copy_title">%1$s · %2$s</string>

@@ -71,6 +71,7 @@ import java.time.LocalDate
 /** [onIssued] вызывается перед отправкой или сохранением: код копии с этого момента считается использованным. */
 @Composable
 fun ExportRouteScreen(
+    documentId: Long,
     documentType: DocumentType?,
     copy: WatermarkedCopy?,
     onIssued: () -> Unit,
@@ -80,8 +81,8 @@ fun ExportRouteScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(documentType, copy) {
-        if (documentType != null && copy != null) viewModel.start(documentType, copy)
+    LaunchedEffect(documentId, documentType, copy) {
+        if (documentType != null && copy != null) viewModel.start(documentId, documentType, copy)
     }
     LaunchedEffect(state.shareRequest) {
         state.shareRequest?.let {

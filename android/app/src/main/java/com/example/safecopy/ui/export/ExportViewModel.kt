@@ -9,6 +9,9 @@ import com.example.safecopy.data.export.CopyFileStore
 import com.example.safecopy.domain.export.ExportFile
 import com.example.safecopy.domain.export.ExportFormat
 import com.example.safecopy.domain.export.ExportOptions
+import com.example.safecopy.domain.journal.ShareChannel
+import com.example.safecopy.domain.journal.ShareLogDraft
+import com.example.safecopy.domain.journal.ShareLogRepository
 import com.example.safecopy.domain.model.DocumentType
 import com.example.safecopy.domain.watermark.WatermarkDetails
 import com.example.safecopy.processing.export.CopyEncoder
@@ -46,16 +49,19 @@ data class ExportUiState(
 class ExportViewModel @Inject constructor(
     private val encoder: CopyEncoder,
     private val fileStore: CopyFileStore,
+    private val shareLogRepository: ShareLogRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExportUiState())
     val uiState: StateFlow<ExportUiState> = _uiState.asStateFlow()
 
     private var copy: WatermarkedCopy? = null
+    private var documentId: Long? = null
 
     /** Вызывается экраном с готовой копией. Повторные вызовы игнорируются. */
-    fun start(type: DocumentType, newCopy: WatermarkedCopy) {
+    fun start(documentId: Long, type: DocumentType, newCopy: WatermarkedCopy) {
         if (copy != null) return
+        this.documentId = documentId
         copy = newCopy
         _uiState.update { it.copy(documentType = type, details = newCopy.details) }
         viewModelScope.launch {
@@ -72,11 +78,13 @@ class ExportViewModel @Inject constructor(
 
     fun onShare() = export(ExportMessage.ShareFailed) { files ->
         val uris = fileStore.writeTemporary(files)
+        recordIssued(ShareChannel.SHARED)
         _uiState.update { it.copy(shareRequest = ShareRequest(uris, files.first().mimeType)) }
     }
 
     fun onSave() = export(ExportMessage.SaveFailed) { files ->
         fileStore.saveToDownloads(files)
+        recordIssued(ShareChannel.SAVED_DOWNLOADS)
         _uiState.update { it.copy(message = ExportMessage.Saved) }
     }
 
@@ -85,6 +93,19 @@ class ExportViewModel @Inject constructor(
     fun onShareHandled() = _uiState.update { it.copy(shareRequest = null) }
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
+
+    private suspend fun recordIssued(channel: ShareChannel) {
+        val source = checkNotNull(copy)
+        shareLogRepository.record(
+            ShareLogDraft(
+                documentId = checkNotNull(documentId),
+                recipient = source.details.recipient,
+                purpose = source.details.purpose,
+                channel = channel,
+                code = source.details.code,
+            )
+        )
+    }
 
     private fun export(failure: ExportMessage, deliver: suspend (List<ExportFile>) -> Unit) {
         val state = _uiState.value
