@@ -9,6 +9,7 @@
 
     <!-- Съёмка документа (этап 3). Камера необязательна: без неё остаются импорт из галереи и системный сканер. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature
         android:name="android.hardware.camera.any"
         android:required="false" />
@@ -42,6 +43,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".data.reminder.ShareTargetReceiver"
+            android:exported="false" />
 
         <!-- Передача готовой копии через «Поделиться». -->
         <provider

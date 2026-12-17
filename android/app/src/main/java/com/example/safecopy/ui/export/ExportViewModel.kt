@@ -1,11 +1,13 @@
 package com.example.safecopy.ui.export
 
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.safecopy.data.export.CopyFileStore
+import com.example.safecopy.data.reminder.ShareReminders
 import com.example.safecopy.domain.export.ExportFile
 import com.example.safecopy.domain.export.ExportFormat
 import com.example.safecopy.domain.export.ExportOptions
@@ -31,13 +33,14 @@ import javax.inject.Inject
 enum class ExportMessage { Saved, SaveFailed, ShareFailed, StorageDenied }
 
 /** Готовые временные файлы, которые экран передаёт в системное меню «Поделиться». */
-class ShareRequest(val uris: List<Uri>, val mimeType: String)
+class ShareRequest(val uris: List<Uri>, val mimeType: String, val reminderCallback: IntentSender?)
 
 data class ExportUiState(
     val documentType: DocumentType? = null,
     val details: WatermarkDetails? = null,
     val thumbnail: Bitmap? = null,
     val options: ExportOptions = ExportOptions(),
+    val remindAfterSharing: Boolean = true,
     val isBusy: Boolean = false,
     val message: ExportMessage? = null,
     val shareRequest: ShareRequest? = null,
@@ -50,6 +53,7 @@ class ExportViewModel @Inject constructor(
     private val encoder: CopyEncoder,
     private val fileStore: CopyFileStore,
     private val shareLogRepository: ShareLogRepository,
+    private val shareReminders: ShareReminders,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExportUiState())
@@ -76,10 +80,21 @@ class ExportViewModel @Inject constructor(
     fun onReduceResolutionChange(enabled: Boolean) =
         _uiState.update { it.copy(options = it.options.copy(reduceResolution = enabled)) }
 
-    fun onShare() = export(ExportMessage.ShareFailed) { files ->
+    fun onReminderChange(enabled: Boolean) = _uiState.update { it.copy(remindAfterSharing = enabled) }
+
+    fun onShare(remind: Boolean) = export(ExportMessage.ShareFailed) { files ->
         val uris = fileStore.writeTemporary(files)
         recordIssued(ShareChannel.SHARED)
-        _uiState.update { it.copy(shareRequest = ShareRequest(uris, files.first().mimeType)) }
+        val callback = if (remind) {
+            withContext(Dispatchers.IO) {
+                runCatching { shareReminders.shareCallback() }
+                    .onFailure { Log.w(TAG, "Не удалось подготовить напоминание", it) }
+                    .getOrNull()
+            }
+        } else {
+            null
+        }
+        _uiState.update { it.copy(shareRequest = ShareRequest(uris, files.first().mimeType, callback)) }
     }
 
     fun onSave() = export(ExportMessage.SaveFailed) { files ->

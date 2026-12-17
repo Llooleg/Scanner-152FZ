@@ -20,5 +20,5 @@ internal fun ShareRequest.toChooserIntent(context: Context): Intent {
         uris.drop(1).forEach { addItem(ClipData.Item(it)) }
     }
     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    return Intent.createChooser(send, null)
+    return Intent.createChooser(send, null, reminderCallback)
 }

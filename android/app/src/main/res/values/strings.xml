@@ -177,6 +177,11 @@
     <string name="export_reduce">Понизить разрешение</string>
     <string name="export_reduce_summary">Достаточно для чтения, мешает правке</string>
     <string name="export_share">Отправить</string>
+    <string name="export_share_reminder">Напомнить через 30 дней</string>
+    <string name="export_share_reminder_summary">После отправки напомнить об удалении копии. Нужен доступ к уведомлениям</string>
+    <string name="share_reminder_channel">Напоминания об отправленных копиях</string>
+    <string name="share_reminder_title">Проверьте отправленные копии</string>
+    <string name="share_reminder_text">Если копия больше не нужна, откройте журнал и попросите получателя удалить её.</string>
     <string name="export_save">Сохранить в «Загрузки»</string>
     <string name="export_temporary_hint">Временный файл удалится, когда вы закроете этот экран. Дождитесь окончания отправки. Копия в «Загрузках» останется, пока вы её не удалите.</string>
     <string name="export_saved">Копия сохранена в «Загрузки»</string>

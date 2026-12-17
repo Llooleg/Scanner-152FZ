@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.safecopy.data.export.CopyFileStore
+import com.example.safecopy.data.reminder.ShareReminders
 import com.example.safecopy.data.settings.AppDataReset
 import com.example.safecopy.domain.auth.BiometricAvailability
 import com.example.safecopy.domain.auth.BiometricKeyRepository
@@ -53,6 +54,7 @@ class SettingsViewModel @Inject constructor(
     private val documents: DocumentRepository,
     private val copyFiles: CopyFileStore,
     private val recognitionCache: RecognitionCache,
+    private val shareReminders: ShareReminders,
 ) : ViewModel() {
     private val initialSecurity = securitySettings.settings.value
     private val _uiState = MutableStateFlow(
@@ -149,6 +151,7 @@ class SettingsViewModel @Inject constructor(
                 when (action) {
                     SettingsDeletion.Storage -> {
                         withContext(Dispatchers.IO + NonCancellable) {
+                            shareReminders.clear()
                             copyFiles.clearTemporary(requireSuccess = true)
                             recognitionCache.clear()
                             documents.clearStorage()

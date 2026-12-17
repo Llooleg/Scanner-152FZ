@@ -97,13 +97,27 @@ fun ExportRouteScreen(
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) save() else viewModel.onStorageDenied()
     }
+    val share = { remind: Boolean ->
+        onIssued()
+        viewModel.onShare(remind)
+    }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        share(granted && state.remindAfterSharing)
+    }
     ExportScreen(
         state = state,
         onFormatChange = viewModel::onFormatChange,
         onReduceResolutionChange = viewModel::onReduceResolutionChange,
+        onReminderChange = viewModel::onReminderChange,
         onShare = {
-            onIssued()
-            viewModel.onShare()
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (state.remindAfterSharing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermission.launch(permission)
+            } else {
+                share(state.remindAfterSharing)
+            }
         },
         onSave = {
             // С Android 10 «Загрузки» доступны без разрешений.
@@ -124,6 +138,7 @@ fun ExportScreen(
     state: ExportUiState,
     onFormatChange: (ExportFormat) -> Unit,
     onReduceResolutionChange: (Boolean) -> Unit,
+    onReminderChange: (Boolean) -> Unit,
     onShare: () -> Unit,
     onSave: () -> Unit,
     onMessageShown: () -> Unit,
@@ -173,6 +188,12 @@ fun ExportScreen(
                 FormatPicker(state.options.format, onFormatChange)
                 SectionTitle(stringResource(R.string.export_section_protection))
                 ProtectionRows(state.options.reduceResolution, onReduceResolutionChange)
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.export_share_reminder)) },
+                    supportingContent = { Text(stringResource(R.string.export_share_reminder_summary)) },
+                    trailingContent = { Switch(checked = state.remindAfterSharing, onCheckedChange = null) },
+                    modifier = Modifier.clickable(enabled = !state.isBusy) { onReminderChange(!state.remindAfterSharing) },
+                )
                 Button(onClick = onShare, enabled = state.canExport, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -244,7 +265,6 @@ private fun FormatPicker(selected: ExportFormat, onChange: (ExportFormat) -> Uni
     }
 }
 
-// TODO(этап 7): переключатель «Срок хранения в журнале» — напомнить об удалении через 30 дней.
 @Composable
 private fun ProtectionRows(reduceResolution: Boolean, onReduceResolutionChange: (Boolean) -> Unit) {
     // Метка, а не переключатель: метаданные удаляются всегда.
@@ -282,6 +302,7 @@ private fun ExportScreenPreview() {
             ),
             onFormatChange = {},
             onReduceResolutionChange = {},
+            onReminderChange = {},
             onShare = {},
             onSave = {},
             onMessageShown = {},
