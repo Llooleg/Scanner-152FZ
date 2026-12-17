@@ -45,8 +45,9 @@ class CopyFileStore @Inject constructor(@param:ApplicationContext private val co
         }
     }
 
-    fun clearTemporary() {
-        directory.deleteRecursively()
+    fun clearTemporary(requireSuccess: Boolean = false) {
+        val removed = directory.deleteRecursively()
+        if (requireSuccess && !removed) throw IOException("Не удалось удалить все временные копии")
     }
 
     /** На Android 8–9 нужно выданное разрешение WRITE_EXTERNAL_STORAGE. */

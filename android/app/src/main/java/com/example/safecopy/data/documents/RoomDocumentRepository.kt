@@ -79,6 +79,13 @@ class RoomDocumentRepository(
         }
     }
 
+    override suspend fun clearStorage() = withContext(ioDispatcher) {
+        fileMutex.withLock {
+            vault.get().clearAllTables()
+            pageStore.clear()
+        }
+    }
+
     override suspend fun removeOrphanedFiles() = withContext(ioDispatcher) {
         fileMutex.withLock {
             pageStore.deleteAllExcept(dao.allFileNames().toSet())

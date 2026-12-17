@@ -2,6 +2,7 @@ package com.example.safecopy.domain.auth
 
 import com.example.safecopy.domain.settings.SecuritySettings
 import com.example.safecopy.domain.settings.SecuritySettingsRepository
+import com.example.safecopy.domain.watermark.WatermarkTemplate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -88,6 +89,11 @@ class AutoLockControllerTest {
 
         override fun setHideInRecents(enabled: Boolean) {
             settings.value = settings.value.copy(hideInRecents = enabled)
+        }
+
+        override fun setWatermarkTemplate(template: WatermarkTemplate): Boolean {
+            settings.value = settings.value.copy(watermarkTemplate = template)
+            return true
         }
     }
 }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -114,5 +115,31 @@ class RoomDocumentRepositoryInstrumentedTest {
         repository.delete(id)
         assertTrue(repository.observeDocuments().first().isEmpty())
         assertTrue(pagesDir.listFiles().isNullOrEmpty())
+    }
+
+    @Test
+    fun clearStorageErasesDocumentsJournalAndOrphansAndKeepsVaultUsable() = runBlocking {
+        unlock()
+        val key = session.requireMasterKey()
+        val journal = RoomShareLogRepository(vault, Dispatchers.IO)
+        val first = repository.save(DocumentType.PASSPORT_RF, listOf(page(100, 100)))
+        val second = repository.save(DocumentType.SNILS, listOf(page(100, 100)))
+        journal.record(ShareLogDraft(first, "Тест", "Проверка", ShareChannel.SHARED, "SC-1001"))
+        journal.record(ShareLogDraft(second, "Тест", "Проверка", ShareChannel.SAVED_DOWNLOADS, "SC-1002"))
+        File(pagesDir, "interrupted.page.tmp").writeText("test")
+
+        repository.clearStorage()
+        repository.clearStorage()
+
+        assertTrue(repository.observeDocuments().first().isEmpty())
+        assertTrue(journal.observeEntries().first().isEmpty())
+        assertTrue(pagesDir.listFiles().isNullOrEmpty())
+        assertSame(key, session.requireMasterKey())
+
+        session.lock()
+        unlock()
+        val id = repository.save(DocumentType.INN, listOf(page(100, 100)))
+        assertTrue(id > second)
+        assertEquals(1, repository.loadPages(id).size)
     }
 }

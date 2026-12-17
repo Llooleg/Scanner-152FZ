@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -46,6 +47,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.safecopy.R
 import com.example.safecopy.domain.settings.SecuritySettings
+import com.example.safecopy.domain.watermark.WatermarkTemplate
 import com.example.safecopy.ui.auth.BiometricPromptEffect
 import com.example.safecopy.ui.theme.SafecopyTheme
 
@@ -56,6 +58,9 @@ fun SettingsRouteScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val messageText = when (state.message) {
         SettingsMessage.BiometricUnavailable -> stringResource(R.string.settings_biometric_unavailable)
         SettingsMessage.BiometricFailed -> stringResource(R.string.settings_biometric_failed)
+        SettingsMessage.WipeFailed -> stringResource(R.string.settings_wipe_failed)
+        SettingsMessage.StorageCleared -> stringResource(R.string.settings_storage_cleared)
+        SettingsMessage.ClearStorageFailed -> stringResource(R.string.settings_clear_storage_failed)
         null -> null
     }
     LaunchedEffect(messageText) {
@@ -76,6 +81,8 @@ fun SettingsRouteScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onAutoLockChange = viewModel::setAutoLockMinutes,
         onBlockScreenshotsChange = viewModel::setBlockScreenshots,
         onHideInRecentsChange = viewModel::setHideInRecents,
+        onWatermarkTemplateSave = viewModel::setWatermarkTemplate,
+        onDeleteData = viewModel::deleteData,
     )
 }
 
@@ -87,10 +94,14 @@ fun SettingsScreen(
     onAutoLockChange: (Int) -> Unit,
     onBlockScreenshotsChange: (Boolean) -> Unit,
     onHideInRecentsChange: (Boolean) -> Unit,
+    onWatermarkTemplateSave: (WatermarkTemplate) -> Boolean,
+    onDeleteData: (SettingsDeletion) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showAutoLockPicker by rememberSaveable { mutableStateOf(false) }
+    var showWatermarkEditor by rememberSaveable { mutableStateOf(false) }
+    var pendingDeletion by rememberSaveable { mutableStateOf<SettingsDeletion?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -136,8 +147,8 @@ fun SettingsScreen(
             )
             NavRow(
                 title = stringResource(R.string.settings_watermark_template),
-                summary = stringResource(R.string.settings_watermark_template_summary),
-                onClick = { /* TODO(этап 8) */ },
+                summary = state.watermarkTemplate.pattern,
+                onClick = { showWatermarkEditor = true },
             )
             NavRow(
                 title = stringResource(R.string.settings_backup),
@@ -145,10 +156,16 @@ fun SettingsScreen(
                 onClick = { /* TODO(этап 8): SAF ACTION_CREATE_DOCUMENT */ },
             )
             NavRow(
+                title = stringResource(R.string.settings_clear_storage),
+                summary = stringResource(R.string.settings_clear_storage_summary),
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = { pendingDeletion = SettingsDeletion.Storage },
+            )
+            NavRow(
                 title = stringResource(R.string.settings_wipe),
                 summary = stringResource(R.string.settings_wipe_summary),
                 titleColor = MaterialTheme.colorScheme.error,
-                onClick = { /* TODO(этап 8): диалог подтверждения, удаление файлов, БД и ключей Keystore */ },
+                onClick = { pendingDeletion = SettingsDeletion.AppData },
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text(
@@ -170,6 +187,109 @@ fun SettingsScreen(
             onDismiss = { showAutoLockPicker = false },
         )
     }
+
+    if (showWatermarkEditor) {
+        WatermarkTemplateDialog(
+            currentTemplate = state.watermarkTemplate,
+            onSave = onWatermarkTemplateSave,
+            onDismiss = { showWatermarkEditor = false },
+        )
+    }
+
+    val deletion = state.deletionInProgress ?: pendingDeletion
+    if (deletion != null) {
+        val isWorking = state.deletionInProgress != null
+        val title = if (deletion == SettingsDeletion.Storage) R.string.settings_clear_storage else R.string.settings_wipe
+        val description = when (deletion) {
+            SettingsDeletion.Storage ->
+                if (isWorking) R.string.settings_clear_storage_working else R.string.settings_clear_storage_confirm
+            SettingsDeletion.AppData ->
+                if (isWorking) R.string.settings_wipe_working else R.string.settings_wipe_confirm
+        }
+        AlertDialog(
+            onDismissRequest = {
+                if (!isWorking) pendingDeletion = null
+            },
+            title = { Text(stringResource(title)) },
+            text = { Text(stringResource(description)) },
+            confirmButton = {
+                if (!isWorking) {
+                    TextButton(onClick = {
+                        pendingDeletion = null
+                        onDeleteData(deletion)
+                    }) {
+                        Text(stringResource(R.string.settings_wipe_action), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            dismissButton = {
+                if (!isWorking) {
+                    TextButton(onClick = { pendingDeletion = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun WatermarkTemplateDialog(
+    currentTemplate: WatermarkTemplate,
+    onSave: (WatermarkTemplate) -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf(currentTemplate.pattern) }
+    var saveFailed by rememberSaveable { mutableStateOf(false) }
+    val template = remember(draft) { WatermarkTemplate.parse(draft) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_watermark_template)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = {
+                        draft = it
+                        saveFailed = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.settings_watermark_editor_label)) },
+                    isError = template == null || saveFailed,
+                    minLines = 2,
+                    maxLines = 4,
+                    supportingText = {
+                        Text(
+                            if (saveFailed) stringResource(R.string.settings_watermark_save_failed)
+                            else stringResource(R.string.settings_watermark_rules, WatermarkTemplate.MAX_LENGTH)
+                        )
+                    },
+                )
+                TextButton(onClick = {
+                    draft = WatermarkTemplate.DEFAULT.pattern
+                    saveFailed = false
+                }) {
+                    Text(stringResource(R.string.settings_watermark_reset))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = template != null,
+                onClick = {
+                    if (template != null) {
+                        if (onSave(template)) onDismiss() else saveFailed = true
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -255,6 +375,8 @@ private fun SettingsScreenPreview() {
             onAutoLockChange = {},
             onBlockScreenshotsChange = {},
             onHideInRecentsChange = {},
+            onWatermarkTemplateSave = { true },
+            onDeleteData = {},
         )
     }
 }

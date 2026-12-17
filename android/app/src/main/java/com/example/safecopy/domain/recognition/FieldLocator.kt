@@ -29,12 +29,16 @@ enum class FieldPlacement {
 
     /** Текст не прочитан, страница считается пропиской и закрашена почти целиком. */
     BLIND,
+
+    /** Зоны определены по рамкам распознанного текста. */
+    OCR,
 }
 
 data class LocatedPage(
     val role: PageRole,
     val fields: Map<FieldKind, LocatedField>,
     val placement: FieldPlacement = FieldPlacement.TEMPLATE,
+    val missingFields: Set<FieldKind> = emptySet(),
 ) {
     fun mapNumbers(transform: (NumberOccurrence) -> NumberOccurrence): LocatedPage {
         val number = fields[FieldKind.NUMBER] ?: return this
@@ -52,7 +56,6 @@ data class LocatedPage(
 object FieldLocator {
 
     private val PASSPORT_OR_DL_NUMBER = Regex("(?<!\\d)\\d{2} ?\\d{2} ?\\d{6}(?!\\d)")
-    private val SNILS_NUMBER = Regex("(?<!\\d)\\d{3}[ -]?\\d{3}[ -]?\\d{3} ?\\d{2}(?!\\d)")
     private val INN_NUMBER = Regex("(?<!\\d)(?:\\d ?){11}\\d(?!\\d)")
     private val DIVISION_CODE = Regex("(?<!\\d)\\d{3} ?- ?\\d{3}(?!\\d)")
     private const val MRZ_MIN_FILLERS = 5
@@ -70,12 +73,12 @@ object FieldLocator {
 
     private fun numberPattern(type: DocumentType): Regex? = when (type) {
         DocumentType.PASSPORT_RF, DocumentType.DRIVER_LICENSE -> PASSPORT_OR_DL_NUMBER
-        DocumentType.SNILS -> SNILS_NUMBER
         DocumentType.INN -> INN_NUMBER
-        DocumentType.OTHER -> null
+        DocumentType.SNILS, DocumentType.OTHER -> null
     }
 
     private fun locatePage(type: DocumentType, rawPage: PageText, index: Int): LocatedPage {
+        if (type == DocumentType.SNILS) return SnilsFieldLocator.locate(rawPage)
         val page = OcrNoiseFilter.clean(rawPage)
         var role = PageRoleDetector.detect(type, page, index)
         var placement = if (role == PageRole.PASSPORT_REGISTRATION && page.words.isEmpty()) {
@@ -175,19 +178,20 @@ object FieldLocator {
 
         class Match(val area: NormRect, val lastDigits: NormRect?)
 
-        fun find(regex: Regex): List<Match> = lines.flatMap { chars ->
+        fun find(regex: Regex, requireSeparateLastDigits: Boolean = false): List<Match> = lines.flatMap { chars ->
             val text = chars.joinToString("") { it.char.toString() }
             regex.findAll(text).mapNotNull { result ->
                 val refs = chars.subList(result.range.first, result.range.last + 1)
                 val boxes = refs.mapNotNull { it.box }
                 val area = NormRect.unionOf(boxes) ?: return@mapNotNull null
-                val lastFour = refs.filter { it.char.isDigit() }.takeLast(4)
-                // Оставить видимыми можно только цифры с собственными рамками, иначе откроется всё слово.
-                val lastDigits = if (lastFour.size == 4 && lastFour.all { it.precise && it.box != null }) {
-                    NormRect.unionOf(lastFour.map { it.box!! })
-                } else {
-                    null
-                }
+                val digitRefs = refs.filter { it.char.isDigit() }
+                val lastFour = digitRefs.takeLast(4)
+                // Без рамок символов открылось бы всё слово. При наклоне рамки цифр могут пересекаться.
+                val lastDigits = NormRect.unionOf(lastFour.mapNotNull { it.box })
+                    ?.takeIf { lastFour.size == 4 && lastFour.all { ref -> ref.precise && ref.box != null } }
+                    ?.takeUnless { cut ->
+                        requireSeparateLastDigits && digitRefs.dropLast(4).any { it.box?.intersects(cut) == true }
+                    }
                 Match(area.expanded(MATCH_MARGIN_X, area.height * MATCH_MARGIN_Y_FACTOR), lastDigits)
             }.toList()
         }

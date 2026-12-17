@@ -113,7 +113,7 @@ class FieldLocatorTest {
     }
 
     @Test
-    fun `snils number inside template keeps last digits`() {
+    fun `snils number from OCR keeps last digits`() {
         val number = line("123-456-789 00", 0.25f, 0.18f, 0.03f, 0.06f, 0)
         val page = page(0.63f, line("СТРАХОВОЕ СВИДЕТЕЛЬСТВО", 0.1f, 0.02f, 0.03f, 0.05f, 1), number)
         val numbers = locateOne(DocumentType.SNILS, page).fields.getValue(FieldKind.NUMBER).numbers

@@ -43,6 +43,10 @@ class EncryptedPageStore(
         fileFor(name).delete()
     }
 
+    fun clear() {
+        if (!directory.deleteRecursively()) throw IOException("Не удалось удалить все файлы страниц")
+    }
+
     /** Удаляет файлы, о которых не знает база (например, после сбоя между записью файла и транзакцией). */
     fun deleteAllExcept(knownNames: Set<String>) {
         directory.listFiles()?.forEach { file ->

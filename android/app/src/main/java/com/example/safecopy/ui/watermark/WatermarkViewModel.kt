@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.safecopy.data.contacts.ContactNameReader
 import com.example.safecopy.domain.journal.ShareLogRepository
+import com.example.safecopy.domain.settings.SecuritySettingsRepository
 import com.example.safecopy.domain.watermark.CopyCodeGenerator
 import com.example.safecopy.domain.watermark.WatermarkDetails
 import com.example.safecopy.processing.recognition.downscaledCopy
@@ -48,6 +49,7 @@ class WatermarkViewModel @Inject constructor(
     private val codeGenerator: CopyCodeGenerator,
     private val contactNameReader: ContactNameReader,
     private val shareLogRepository: ShareLogRepository,
+    private val securitySettings: SecuritySettingsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WatermarkUiState())
@@ -65,7 +67,10 @@ class WatermarkViewModel @Inject constructor(
     fun start(maskedPages: List<Bitmap>, saved: WatermarkDetails?) {
         if (pages.isNotEmpty() || maskedPages.isEmpty()) return
         pages = maskedPages
-        val savedDetails = saved?.copy(date = LocalDate.now())
+        val savedDetails = saved?.copy(
+            date = LocalDate.now(),
+            template = securitySettings.settings.value.watermarkTemplate,
+        )
         _uiState.update { it.copy(details = savedDetails, pageCount = maskedPages.size) }
         if (savedDetails == null) {
             generateUniqueCode()
@@ -87,7 +92,11 @@ class WatermarkViewModel @Inject constructor(
                 val code = codeGenerator.nextUnique(shareLogRepository::codeExists)
                 val today = LocalDate.now()
                 _uiState.update { state ->
-                    val details = state.details ?: WatermarkDetails(code = code, date = today)
+                    val details = state.details ?: WatermarkDetails(
+                        code = code,
+                        date = today,
+                        template = securitySettings.settings.value.watermarkTemplate,
+                    )
                     state.copy(
                         details = details.copy(code = code, date = today),
                         isGeneratingCode = false,

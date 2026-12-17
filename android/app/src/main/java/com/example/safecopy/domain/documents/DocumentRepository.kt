@@ -22,6 +22,9 @@ interface DocumentRepository {
 
     suspend fun delete(documentId: Long)
 
+    /** Очищает документы, страницы и журнал отправок. */
+    suspend fun clearStorage()
+
     /** Удаляет файлы страниц, не привязанные ни к одному документу (остаются, если процесс убит посреди сохранения). */
     suspend fun removeOrphanedFiles()
 }

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.example.safecopy.domain.settings.SecuritySettings
 import com.example.safecopy.domain.settings.SecuritySettingsRepository
+import com.example.safecopy.domain.watermark.WatermarkTemplate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,17 @@ class SharedPreferencesSecuritySettingsRepository @Inject constructor(
     override fun setHideInRecents(enabled: Boolean) = update { it.copy(hideInRecents = enabled) }
 
     @Synchronized
+    override fun setWatermarkTemplate(template: WatermarkTemplate): Boolean {
+        val current = _settings.value
+        if (!prefs.edit().putString(KEY_WATERMARK_TEMPLATE, template.pattern).commit()) {
+            prefs.edit { putString(KEY_WATERMARK_TEMPLATE, current.watermarkTemplate.pattern) }
+            return false
+        }
+        _settings.value = current.copy(watermarkTemplate = template)
+        return true
+    }
+
+    @Synchronized
     private fun update(transform: (SecuritySettings) -> SecuritySettings) {
         val updated = transform(_settings.value)
         prefs.edit(commit = true) {
@@ -42,6 +54,8 @@ class SharedPreferencesSecuritySettingsRepository @Inject constructor(
             ?: SecuritySettings.DEFAULT_AUTO_LOCK_MINUTES,
         blockScreenshots = getBoolean(KEY_BLOCK_SCREENSHOTS, true),
         hideInRecents = getBoolean(KEY_HIDE_IN_RECENTS, true),
+        watermarkTemplate = runCatching { getString(KEY_WATERMARK_TEMPLATE, null) }.getOrNull()
+            ?.let(WatermarkTemplate::parse) ?: WatermarkTemplate.DEFAULT,
     )
 
     private companion object {
@@ -49,5 +63,6 @@ class SharedPreferencesSecuritySettingsRepository @Inject constructor(
         const val KEY_AUTO_LOCK_MINUTES = "auto_lock_minutes"
         const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
         const val KEY_HIDE_IN_RECENTS = "hide_in_recents"
+        const val KEY_WATERMARK_TEMPLATE = "watermark_template"
     }
 }

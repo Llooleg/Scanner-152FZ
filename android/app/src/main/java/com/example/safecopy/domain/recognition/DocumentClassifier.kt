@@ -33,6 +33,8 @@ object DocumentClassifier {
             Keyword("обязательного пенсионного страхования", 3),
             Keyword("снилс", 3),
             Keyword("страховой номер", 2),
+            Keyword("ади рег", 3),
+            Keyword("уведомление о регистрации", 2),
             Keyword("дата регистрации", 1),
         ),
         DocumentType.DRIVER_LICENSE to listOf(

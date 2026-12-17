@@ -209,6 +209,11 @@ private fun MaskContent(
             if (located.placement == FieldPlacement.BLIND) {
                 Note(stringResource(R.string.mask_page_blind, index + 1), isWarning = true)
             }
+            val missing = located.missingFields intersect state.settings.hidden
+            if (missing.isNotEmpty()) {
+                val fields = missing.map { stringResource(it.titleRes(state.documentType)) }.joinToString(", ")
+                Note(stringResource(R.string.mask_page_fields_missing, index + 1, fields), isWarning = true)
+            }
         }
 
         if (state.availableKinds.isEmpty()) {
@@ -217,13 +222,18 @@ private fun MaskContent(
         val type = state.documentType
         state.availableKinds.forEach { kind ->
             val hidden = kind in state.settings.hidden
+            val notFound = kind in state.located.getOrNull(page)?.missingFields.orEmpty()
             ListItem(
                 headlineContent = { Text(stringResource(kind.titleRes(type))) },
-                supportingContent = { Text(stringResource(kind.subtitleRes(hidden, state.settings.numberMode))) },
+                supportingContent = {
+                    val subtitle = if (hidden && notFound) R.string.mask_field_not_found
+                    else kind.subtitleRes(hidden, state.settings.numberMode)
+                    Text(stringResource(subtitle))
+                },
                 trailingContent = { Switch(checked = hidden, onCheckedChange = null) },
                 modifier = Modifier.clickable { onFieldToggle(kind, !hidden) },
             )
-            if (kind == FieldKind.NUMBER && hidden) {
+            if (kind == FieldKind.NUMBER && hidden && !notFound) {
                 SingleChoiceSegmentedButtonRow(
                     Modifier
                         .fillMaxWidth()
@@ -259,7 +269,7 @@ private fun MaskContent(
             }
         }
         if (state.isDrawing) Note(stringResource(R.string.mask_draw_hint))
-        Note(stringResource(R.string.mask_check_hint))
+        Note(stringResource(if (type == DocumentType.SNILS) R.string.mask_snils_check_hint else R.string.mask_check_hint))
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -270,6 +280,8 @@ private fun TypeLine(state: MaskUiState) {
     val typeName = stringResource(type.titleRes)
     val detected = state.detectedType
     val (text, confirmed) = when {
+        state.recognitionFailed && type == DocumentType.SNILS ->
+            stringResource(R.string.mask_snils_recognition_failed) to false
         state.recognitionFailed -> stringResource(R.string.mask_recognition_failed) to false
         detected == type -> stringResource(R.string.mask_detected, typeName) to true
         detected != null -> stringResource(R.string.mask_type_mismatch, typeName, stringResource(detected.titleRes)) to false

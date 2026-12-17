@@ -2,6 +2,7 @@ package com.example.safecopy.domain.watermark
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,33 @@ class WatermarkDetailsTest {
     fun blankPartsAreSkippedAndWhitespaceCollapsed() {
         assertEquals("КОПИЯ · 06.09.2026 · SC-7F3A", empty.copy(recipient = "  ").text)
         assertEquals("КОПИЯ · ИП Петров · 06.09.2026 · SC-7F3A", empty.copy(recipient = " ИП\n  Петров ").text)
+    }
+
+    @Test
+    fun customTemplateReordersFieldsAndSubstitutesThemOnce() {
+        val template = checkNotNull(WatermarkTemplate.parse("  [{код}] Для {получатель} / {цель} ({дата})  "))
+        val details = empty.copy(recipient = " ИП\nПетров ", purpose = "Ссылка {код}", template = template)
+
+        assertEquals("[SC-7F3A] Для ИП Петров / Ссылка {код} (06.09.2026)", details.text)
+        assertEquals("[SC-1234] Для ИП Петров / Ссылка {код} (06.09.2026)", details.copy(code = "SC-1234").text)
+    }
+
+    @Test
+    fun invalidTemplatesAreRejected() {
+        val default = WatermarkTemplate.DEFAULT.pattern
+        val invalid = listOf(
+            "",
+            default.replace("{код}", ""),
+            default.replace("{дата}", "{код}"),
+            "$default {код}",
+            "$default {неизвестно}",
+            "$default {",
+            default.replace("{код}", "{{код}}"),
+            default.replace(" · ", "\n"),
+            "X".repeat(WatermarkTemplate.MAX_LENGTH) + default,
+        )
+
+        invalid.forEach { assertNull(it, WatermarkTemplate.parse(it)) }
     }
 
     @Test

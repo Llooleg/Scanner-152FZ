@@ -1,5 +1,6 @@
 package com.example.safecopy.domain.settings
 
+import com.example.safecopy.domain.watermark.WatermarkTemplate
 import kotlinx.coroutines.flow.StateFlow
 
 /** Пользовательские параметры защиты разблокированного приложения. */
@@ -7,6 +8,7 @@ data class SecuritySettings(
     val autoLockMinutes: Int = DEFAULT_AUTO_LOCK_MINUTES,
     val blockScreenshots: Boolean = true,
     val hideInRecents: Boolean = true,
+    val watermarkTemplate: WatermarkTemplate = WatermarkTemplate.DEFAULT,
 ) {
     init {
         require(autoLockMinutes in AUTO_LOCK_OPTIONS) { "Недопустимый интервал автоблокировки" }
@@ -26,4 +28,6 @@ interface SecuritySettingsRepository {
     fun setBlockScreenshots(enabled: Boolean)
 
     fun setHideInRecents(enabled: Boolean)
+
+    fun setWatermarkTemplate(template: WatermarkTemplate): Boolean
 }

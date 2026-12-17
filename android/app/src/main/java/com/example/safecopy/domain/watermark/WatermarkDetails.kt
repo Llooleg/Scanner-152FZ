@@ -14,6 +14,7 @@ data class WatermarkDetails(
     val recipient: String = "",
     val purpose: String = "",
     val opacityPercent: Int = DEFAULT_OPACITY,
+    val template: WatermarkTemplate = WatermarkTemplate.DEFAULT,
 ) {
     init {
         require(opacityPercent in MIN_OPACITY..MAX_OPACITY) { "Прозрачность вне диапазона: $opacityPercent" }
@@ -24,11 +25,7 @@ data class WatermarkDetails(
     val formattedDate: String get() = date.format(DATE_FORMAT)
 
     /** Текст, который повторяется по всей странице. Незаполненные поля пропускаются (для превью). */
-    val text: String
-        get() = listOf(PREFIX, recipient, purpose, formattedDate, code)
-            .map { it.trim().replace(WHITESPACE, " ") }
-            .filter { it.isNotEmpty() }
-            .joinToString(SEPARATOR)
+    val text: String get() = template.render(this)
 
     companion object {
         const val MIN_OPACITY = 20
@@ -38,9 +35,6 @@ data class WatermarkDetails(
         /** Ограничение длины получателя и цели: слишком длинный знак перестаёт помещаться на странице. */
         const val MAX_FIELD_LENGTH = 60
 
-        private const val PREFIX = "КОПИЯ"
-        private const val SEPARATOR = " · "
-        private val WHITESPACE = Regex("\\s+")
         private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }
 }

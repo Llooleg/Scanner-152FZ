@@ -81,11 +81,8 @@ object DocumentTemplates {
         PageRole.PASSPORT_PAGE_UNKNOWN to halfOfSpread(SPREAD_UPPER, 0f) + halfOfSpread(SPREAD_LOWER, 0.5f),
         // Штампы о регистрации занимают всю страницу; оставляем только заголовок.
         PageRole.PASSPORT_REGISTRATION to listOf(FieldTemplate(FieldKind.RESIDENCE, NormRect(0f, 0.06f, 1f, 1f))),
-        // Зелёная карточка СНИЛС (альбомная).
-        PageRole.SNILS to listOf(
-            FieldTemplate(FieldKind.NUMBER, NormRect(0.12f, 0.10f, 0.88f, 0.32f), NumberLayout.HORIZONTAL),
-            FieldTemplate(FieldKind.BIRTHPLACE, NormRect(0.04f, 0.52f, 0.96f, 0.84f)),
-        ),
+        // АДИ-7 и АДИ-РЕГ размечаются по тексту: их поля расположены по-разному.
+        PageRole.SNILS to emptyList(),
         // Лицевая сторона ВУ образца 2014 г.: фото слева, поля 1–9 справа.
         PageRole.DRIVER_FRONT to listOf(
             FieldTemplate(FieldKind.PHOTO, NormRect(0.02f, 0.18f, 0.33f, 0.82f)),

@@ -8,6 +8,7 @@
     <string name="action_next">Далее</string>
     <string name="action_done">Готово</string>
     <string name="action_cancel">Отмена</string>
+    <string name="action_save">Сохранить</string>
 
     <!-- Вход -->
     <string name="lock_create_title">Придумайте PIN-код</string>
@@ -91,13 +92,26 @@
     <string name="settings_hide_recents">Скрывать превью в «Недавних»</string>
     <string name="settings_hide_recents_summary">Скрытие содержимого окна в списке недавних приложений</string>
     <string name="settings_watermark_template">Шаблон водяного знака</string>
-    <string name="settings_watermark_template_summary">«КОПИЯ · {получатель} · {цель}…»</string>
+    <string name="settings_watermark_editor_label">Текст водяного знака</string>
+    <string name="settings_watermark_rules">Одна строка, до %1$d символов. Укажите по одному разу {получатель}, {цель}, {дата} и {код}.</string>
+    <string name="settings_watermark_save_failed">Не удалось сохранить шаблон. Попробуйте ещё раз.</string>
+    <string name="settings_watermark_reset">По умолчанию</string>
     <string name="settings_backup">Экспорт резервной копии</string>
     <string name="settings_backup_summary">Зашифрованный файл .scbak</string>
     <string name="settings_biometric_unavailable">Сначала добавьте отпечаток или лицо в настройках телефона</string>
     <string name="settings_biometric_failed">Не удалось включить вход по биометрии</string>
+    <string name="settings_clear_storage">Очистить хранилище</string>
+    <string name="settings_clear_storage_summary">Документы, журнал и временные копии</string>
+    <string name="settings_clear_storage_confirm">Документы, журнал и временные копии будут удалены безвозвратно. PIN, биометрия и настройки сохранятся. Копии в «Загрузках» удаляются отдельно.</string>
+    <string name="settings_clear_storage_working">Хранилище очищается.</string>
+    <string name="settings_storage_cleared">Хранилище очищено.</string>
+    <string name="settings_clear_storage_failed">Не удалось полностью очистить хранилище. Попробуйте ещё раз.</string>
     <string name="settings_wipe">Удалить все данные</string>
-    <string name="settings_wipe_summary">Документы, журнал и ключи</string>
+    <string name="settings_wipe_summary">Полный сброс, включая PIN и настройки</string>
+    <string name="settings_wipe_confirm">Документы, журнал, настройки, PIN и ключи SafeCopy будут удалены безвозвратно. Приложение закроется. Копии в «Загрузках» удаляются отдельно.</string>
+    <string name="settings_wipe_action">Удалить безвозвратно</string>
+    <string name="settings_wipe_working">Android удаляет данные SafeCopy.</string>
+    <string name="settings_wipe_failed">Не удалось запустить удаление данных. Попробуйте ещё раз.</string>
     <string name="settings_footer">Приложение не запрашивает доступ к интернету. Все данные обрабатываются на устройстве.</string>
 
     <!-- Конвейер создания копии -->
@@ -115,6 +129,9 @@
     <string name="mask_type_manual">Тип документа: %1$s</string>
     <string name="mask_type_mismatch">Тип документа: %1$s (по тексту похож на «%2$s»)</string>
     <string name="mask_recognition_failed">Текст распознать не удалось — поля закрашены по шаблону</string>
+    <string name="mask_snils_recognition_failed">Не удалось распознать текст СНИЛС</string>
+    <string name="mask_page_fields_missing">Стр. %1$d. Не удалось надёжно найти поля: %2$s. Закрасьте их вручную или переснимите документ.</string>
+    <string name="mask_field_not_found">Автоматическая маска не добавлена</string>
     <string name="mask_template_only">Подписи бланка не найдены, поэтому поля закрашены по шаблону и могут лечь неточно. Проверьте копию, а лучше переснимите документ без фона</string>
     <string name="mask_page_blind">Текст на стр. %1$d не прочитан, и она считается страницей прописки: закрашена почти целиком</string>
     <string name="mask_field_residence">Место жительства</string>
@@ -136,6 +153,7 @@
     <string name="mask_undo">Отменить</string>
     <string name="mask_draw_hint">Проведите пальцем по области, которую нужно закрасить</string>
     <string name="mask_check_hint">Поля ищутся по шаблону бланка и могут быть закрашены неточно. Проверьте копию и при необходимости закрасьте лишнее вручную.</string>
+    <string name="mask_snils_check_hint">Проверьте номер и место рождения на каждой странице перед продолжением.</string>
 
     <!-- Водяной знак -->
     <string name="watermark_recipient">Кому передаётся</string>
