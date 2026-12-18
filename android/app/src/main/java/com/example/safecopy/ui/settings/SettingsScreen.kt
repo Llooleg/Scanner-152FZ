@@ -1,5 +1,8 @@
 package com.example.safecopy.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +72,12 @@ fun SettingsRouteScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             viewModel.onMessageShown()
         }
     }
+    LaunchedEffect(state.backupMessage) {
+        state.backupMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.onBackupMessageShown()
+        }
+    }
     BiometricPromptEffect(
         request = state.biometricRequest,
         onAuthenticated = viewModel::onBiometricAuthenticated,
@@ -83,6 +92,8 @@ fun SettingsRouteScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onHideInRecentsChange = viewModel::setHideInRecents,
         onWatermarkTemplateSave = viewModel::setWatermarkTemplate,
         onDeleteData = viewModel::deleteData,
+        onExportBackup = viewModel::exportBackup,
+        onImportBackup = viewModel::importBackup,
     )
 }
 
@@ -96,12 +107,23 @@ fun SettingsScreen(
     onHideInRecentsChange: (Boolean) -> Unit,
     onWatermarkTemplateSave: (WatermarkTemplate) -> Boolean,
     onDeleteData: (SettingsDeletion) -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showAutoLockPicker by rememberSaveable { mutableStateOf(false) }
     var showWatermarkEditor by rememberSaveable { mutableStateOf(false) }
     var pendingDeletion by rememberSaveable { mutableStateOf<SettingsDeletion?>(null) }
+
+    // ЛАУНЧЕРЫ ДЛЯ БЭКАПА — добавлено
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri -> uri?.let(onExportBackup) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let(onImportBackup) }
 
     Scaffold(
         modifier = modifier,
@@ -150,11 +172,19 @@ fun SettingsScreen(
                 summary = state.watermarkTemplate.pattern,
                 onClick = { showWatermarkEditor = true },
             )
+
+            // БЭКАП — заменено (была заглушка TODO)
             NavRow(
                 title = stringResource(R.string.settings_backup),
                 summary = stringResource(R.string.settings_backup_summary),
-                onClick = { /* TODO(этап 8): SAF ACTION_CREATE_DOCUMENT */ },
+                onClick = { exportLauncher.launch("safecopy_backup.scbak") },
             )
+            NavRow(
+                title = stringResource(R.string.settings_restore),
+                summary = stringResource(R.string.settings_restore_summary),
+                onClick = { importLauncher.launch(arrayOf("application/octet-stream")) },
+            )
+
             NavRow(
                 title = stringResource(R.string.settings_clear_storage),
                 summary = stringResource(R.string.settings_clear_storage_summary),
@@ -377,6 +407,8 @@ private fun SettingsScreenPreview() {
             onHideInRecentsChange = {},
             onWatermarkTemplateSave = { true },
             onDeleteData = {},
+            onExportBackup = {},
+            onImportBackup = {},
         )
     }
 }

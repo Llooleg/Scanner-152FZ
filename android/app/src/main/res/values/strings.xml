@@ -224,4 +224,6 @@
     <string name="scan_type_unknown">Тип определить не удалось — выберите вручную</string>
     <string name="scan_type_suggested">Определён распознаванием</string>
     <string name="scan_error_scanner">Системный сканер недоступен: нужны сервисы Google Play</string>
+    <string name="settings_restore">Восстановить из резервной копии</string>
+    <string name="settings_restore_summary">Выбрать файл .scbak для восстановления</string>
 </resources>

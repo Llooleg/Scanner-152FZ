@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.crypto.Cipher
 import javax.inject.Inject
+import android.net.Uri
+import com.example.safecopy.data.backup.BackupManager
 
 enum class SettingsMessage { BiometricUnavailable, BiometricFailed, WipeFailed, StorageCleared, ClearStorageFailed }
 
@@ -42,6 +44,7 @@ data class SettingsUiState(
     val biometricRequest: BiometricRequest? = null,
     val message: SettingsMessage? = null,
     val deletionInProgress: SettingsDeletion? = null,
+    val backupMessage: String? = null,
 )
 
 @HiltViewModel
@@ -55,6 +58,7 @@ class SettingsViewModel @Inject constructor(
     private val copyFiles: CopyFileStore,
     private val recognitionCache: RecognitionCache,
     private val shareReminders: ShareReminders,
+    private val backupManager: BackupManager,
 ) : ViewModel() {
     private val initialSecurity = securitySettings.settings.value
     private val _uiState = MutableStateFlow(
@@ -173,4 +177,30 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(deletionInProgress = null, message = message) }
         }
     }
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            val result = backupManager.exportBackup(uri)
+            val message = result.fold(
+                onSuccess = { "Резервная копия создана" },
+                onFailure = { "Ошибка: ${it.message}" }
+            )
+            _uiState.update { it.copy(backupMessage = message) }
+        }
+    }
+
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            val result = backupManager.importBackup(uri)
+            val message = result.fold(
+                onSuccess = { "Данные восстановлены" },
+                onFailure = { "Ошибка: ${it.message}" }
+            )
+            _uiState.update { it.copy(backupMessage = message) }
+        }
+    }
+
+    fun onBackupMessageShown() {
+        _uiState.update { it.copy(backupMessage = null) }
+    }
 }
+
